@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flex Fuel · iDrive 7 Simulator</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#19222f;background:#eef1f5;--blue:#1766d7;--muted:#586779;--line:#dce2e9}
+body{margin:0}main{max-width:1510px;margin:auto;padding:0 4vw 32px}
+header,.row,nav,.title,.buttons,.dialrow,footer{display:flex;align-items:center;gap:12px}
+header,.row,nav,footer{justify-content:space-between}
+header{padding:23px 0}h1{font-size:21px;letter-spacing:-.7px;margin:0;font-weight:650}small{color:var(--muted);font-size:12px}
+.mark{width:32px;height:26px;transform:skew(-20deg);background:linear-gradient(90deg,#52b3ff 28%,transparent 28% 36%,#2456ae 36% 64%,transparent 64% 72%,#e3424b 72%);margin:0 6px}
+button,select{font:inherit;font-weight:500;color:inherit;background:white;border:1px solid #cfd7e1;border-radius:8px;padding:9px 14px;cursor:pointer}
+button:hover,select:hover{background:#f3f7fc;border-color:#98aac1}
+button:active{transform:translateY(1px)}:focus-visible{outline:3px solid #57a5ff;outline-offset:2px}
+button svg{vertical-align:-3px;margin-right:6px}
+.screen{background:#080b10;border:1px solid #131a24;color:white;border-radius:18px;padding:0 1.35% 1.4%;box-shadow:0 10px 22px #0a192522,inset 0 1px 1px #ffffff40}
+nav{height:47px;padding:0 5px;font-size:15px}nav small{color:#9baabb;margin-left:9px}
+#status{font-size:12px;color:#b8c5d5;display:flex;gap:8px;align-items:center}
+#status:before{content:'';width:7px;height:7px;background:#e4af5f;border-radius:50%}
+#status.online:before{background:#60dfbd;box-shadow:0 0 10px #60dfbd80}
+#surface{position:relative;aspect-ratio:1600/520;background:black;overflow:hidden;border-radius:5px;touch-action:manipulation}
+#frame{display:block;width:100%;height:100%;user-select:none}#frame:not([src]){visibility:hidden}
+#hits button{position:absolute;background:transparent;border:0;padding:0;border-radius:4px}
+#hits button:hover{background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff55}
+#hits button.chosen{box-shadow:inset 0 0 0 2px #fff,inset 0 0 13px #3698ff}
+.panels{display:grid;grid-template-columns: .87fr 1.32fr 1fr;gap:16px;margin:22px 0 16px}
+article,dialog{border:1px solid var(--line);background:white;border-radius:15px;padding:20px 22px;min-width:0}
+h2{font-size:16px;letter-spacing:-.35px;margin:0;font-weight:640}
+.kicker{font:600 11px ui-monospace,monospace;letter-spacing:.9px;color:#637285}
+.dialrow{justify-content:center;gap:16px;margin:17px 0}
+.dialrow button{border-radius:50%;width:36px;height:36px;padding:0;font-size:22px}
+#dial{--turn:0deg;position:relative;touch-action:none;width:110px;height:110px;box-shadow:0 5px 9px #0a14262b,inset 0 1px 2px #fff;background:repeating-conic-gradient(#68717c 0 1deg,#333b46 1deg 3deg);border:2px solid #9ea8b4}
+#dial:before{content:'';position:absolute;inset:6px;background:linear-gradient(150deg,#515c69,#1a1e25 75%);border-radius:50%;border:2px solid #c4cbd0;box-shadow:inset 0 0 0 4px #232a32}
+#dial:after{content:'';position:absolute;background:#80c5ff;width:4px;height:10px;left:calc(50% - 2px);top:10px;border-radius:2px;transform-origin:2px 43px;transform:rotate(var(--turn))}
+#dial span{position:relative;color:white;font-size:12px;letter-spacing:1px}
+.hint{text-align:center;color:var(--muted);font-size:12px}
+.slider{display:block;margin-top:16px;font-size:13px;font-weight:500}
+output{color:var(--blue);font:600 14px ui-monospace,monospace}
+input[type=range]{display:block;width:100%;height:12px;accent-color:var(--blue);cursor:pointer;margin:6px 0 0}
+#mode{width:100%;margin:18px 0 12px}
+p{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 14px}
+#probe{width:100%;color:var(--blue);border-color:#cadbf2}
+footer{font-size:12px;color:var(--muted);flex-wrap:wrap}
+dialog{width:min(540px,95vw);max-height:85vh;color:inherit}
+dialog::backdrop{background:#07142280}
+#fields label{display:grid;grid-template-columns:1fr 44%;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}
+#fields select{min-width:0}dialog .row{margin-bottom:16px}
+@media(min-width:821px) and (max-width:1100px){
+ main{padding:0 2vw 20px}.panels{gap:10px;grid-template-columns:1fr 1.22fr 1fr}
+ article{padding:16px 14px}.dialrow{gap:10px}.hint{font-size:11px}
+ .kicker{font-size:10px}#mode{padding:9px 4px}
+}
+@media(max-width:820px){.panels{grid-template-columns:1fr 1.4fr}.panels article:last-child{grid-column:1/-1}main{padding:0 2vw 20px}}
+@media(max-width:620px){.panels{grid-template-columns:1fr}.buttons{gap:6px}header h1{font-size:16px}.mark,header small,button svg{display:none}button{padding:8px}nav{height:36px}.title{gap:0}}
+</style>
+<main>
+<header><div class="title"><div class="mark"></div><div><h1>iDrive 7 Simulator</h1><small>G01 X3 M40i · B58TU · 5D55</small></div></div>
+<div class="buttons"><button id="reset"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2v5h5M2.5 6a5.9 5.9 0 1 1 .5 5"/></svg>Reset</button><button id="settings">App settings</button></div></header>
+<section class="screen"><nav><div><strong id="name">Flex Fuel</strong><small id="version"></small></div><span id="status" role="status">Starting…</span></nav>
+<div id="surface"><img id="frame" draggable="false" alt="Live Flex Fuel display"><div id="hits"></div></div></section>
+<section class="panels">
+<article><div class="row"><h2>iDrive controller</h2><span class="kicker">CCU</span></div>
+<div class="dialrow"><button id="prev" aria-label="Turn left">‹</button><button id="dial" aria-label="Press to select or drag to rotate"><span>OK</span></button><button id="next" aria-label="Turn right">›</button></div>
+<div class="hint">← → to turn &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to go back</div></article>
+<article><div class="row"><h2>Fuel inputs</h2><span class="kicker">SIMULATED</span></div>
+<label class="slider"><span class="row">Ethanol sensor · CAN<output id="canOut"></output></span><input type="range" id="can" min="0" max="100" value="40"></label>
+<label class="slider"><span class="row">Active blend · tune<output id="activeOut"></output></span><input type="range" id="active" min="0" max="100" value="0"></label>
+<label class="slider"><span class="row">Fuel in tank<output id="tankOut"></output></span><input type="range" id="tank" min="0.1" step="0.1" max="17.2" value="6.3"></label>
+</article>
+<article><div class="row"><h2>Diagnostic link</h2><span class="kicker">MHD ECA</span></div>
+<select id="mode" aria-label="Diagnostic scenario">
+<option value="online">Connected · 5D55</option><option value="offline">Disconnected</option><option value="timeout">Sensor timeout</option><option value="bm3">bootmod3 · calibration</option><option value="generic">Standard · 550D and PID 52</option><option value="conflict">Standard · compare inputs</option><option value="stock">No MHD marker</option><option value="rom">Unsupported ROM · 5C64</option><option value="fallback">F303 refused · use F301</option></select>
+<p id="note"></p><button id="probe">Check sources again</button></article>
+</section>
+<footer><span>Local simulation only · No vehicle connection</span><span>Click the display or scroll over the dial to navigate.</span></footer>
+<dialog id="prefs"><div class="row"><h2>App settings</h2><button id="done">Done</button></div><div id="fields"></div></dialog>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const notes = {
+ online:'The gauge uses CAN. Open Source to compare the sensor reading with the active tune.',
+ offline:'The diagnostic link is unavailable. Reconnect to start reading again.',
+ timeout:'The DME responds to setup but sends no ethanol sample.',
+ bm3:'In Source, select Calibrate Sensor and match the CAN slider. Scan and confirm the matching reading.',
+ generic:'Both standard sources report the CAN slider value.',
+ conflict:'550D uses CAN and PID 52 uses Active. Try two different positive readings.',
+ stock:'The simulated DME does not report an MHD marker.',
+ rom:'The reader should stop before defining an identifier on this program family.',
+ fallback:'The first identifier is refused. Check Source for the fallback reading.'
+};
+const send = (action, data={}) => fetch('/input',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+ .then(r=>{if(!r.ok) throw Error()}).catch(()=>statusText('Input failed. Try again.'));
+function statusText(s,online=false){ $('status').textContent=s; $('status').classList.toggle('online',online); }
+let state, options=[], focus=-1, angle=0, layout='', lastPage=-1;
+const historyStack=[];
+function mark(i){
+ focus=i;
+ [...$('hits').children].forEach((b,n)=>b.classList.toggle('chosen',n===i));
+}
+function press(index){
+ const t=state?.targets[index];
+ if(!t)return;
+ mark(index);
+ send('press',{index,key:t.key});
+}
+function turn(d){
+ if(!state?.targets.length)return;
+ angle+=d*18;
+ $('dial').style.setProperty('--turn',angle+'deg');
+ mark(Math.max(0,Math.min(state.targets.length-1,(focus<0?state.selected:focus)+d)));
+}
+function back(){
+ if(!state)return;
+ const i=historyStack.pop()??0;
+ lastPage=i;
+ press(i);
+}
+function display(m){
+ state=m;
+ $('frame').src='data:image/png;base64,'+m.png;
+ statusText('Live simulation',true);
+ const sig=JSON.stringify(m.targets);
+ if(layout!==sig){
+  layout=sig;
+  $('hits').replaceChildren(...m.targets.map((t,i)=>{
+   const b=document.createElement('button');
+   b.setAttribute('aria-label',t.key);
+   b.style.cssText='left:'+100*t.x/m.width+'%;top:'+100*t.y/m.height+'%;width:'+100*t.w/m.width+'%;height:'+100*t.h/m.height+'%';
+   b.onclick=()=>{b.blur();press(i)};
+   return b;
+  }));
+  mark(m.selected);
+ }
+ if(lastPage!==m.selected){
+  if(lastPage>=0)historyStack.push(lastPage);
+  lastPage=m.selected;mark(m.selected);
+ }
+ const gallons=m.settings.volumeUnit!=='l';
+ const cap=m.volume.capacity;
+ $('tank').step=$('tank').min=gallons?'0.1':'1';
+ $('tank').max=cap;
+ for(const k of ['can','active','tank','mode']){
+  if(!pending.has(k))$(k).value=m.sim[k];
+ }
+ labels();
+}
+function settings(){
+ $('fields').replaceChildren();
+ for(const s of options){
+  if(s.when && !Object.entries(s.when).every(([k,v])=>v.includes(state.settings[k])))continue;
+  const row=document.createElement('label'), sel=document.createElement('select');
+  row.textContent=s.label;
+  const numberLabel=n=>{
+   const u=s.units?.[state.settings[s.unitBy]];
+   const base=(s.unitBy?Math.round(n*10)/10:n)+' '+(s.unit||'');
+   return s.labels?.[n] || (u?(n*u.mul).toFixed(u.decimals)+' '+u.unit+' ('+base+')':base);
+  };
+  const values=s.options||s.steps.map(n=>[n,numberLabel(n)]);
+  if(s.unitBy && !s.steps.includes(state.settings[s.key])) {
+   const n=state.settings[s.key];
+   values.push([n,numberLabel(n)]);
+   values.sort((a,b)=>a[0]-b[0]);
+  }
+  for(const [v,label] of values)sel.add(new Option(label,v,false,state.settings[s.key]===v));
+  sel.onchange=()=>{
+   const value=values[sel.selectedIndex][0];
+   state.settings[s.key]=value;
+   send('set',{key:s.key,value});
+   if(['volumeUnit','fillMode','source'].includes(s.key))settings();
+  };
+  row.append(sel);$('fields').append(row);
+ }
+}
+const pending=new Map();
+function labels(){
+ for(const k of ['can','active'])$(k+'Out').value='E'+$(k).value;
+ $('tankOut').value=$('tank').value+' / '+$('tank').max+' '+(state?.volume.name||'US gal');
+ $('note').textContent=notes[$('mode').value];
+}
+labels();
+for(const key of ['can','active','tank','mode']){
+ $(key).oninput=()=>{
+  labels(); clearTimeout(pending.get(key));
+  const value=key==='mode'?$(key).value:+$(key).value;
+  const unit=state?.settings.volumeUnit;
+  pending.set(key,setTimeout(()=>{
+   send('simulate',{key,value,unit});
+   pending.set(key,setTimeout(()=>pending.delete(key),400));
+  },70));
+ };
+}
+$('settings').onclick=()=>{if(state){settings();$('prefs').showModal()}};
+$('done').onclick=()=>$('prefs').close();
+$('reset').onclick=()=>{historyStack.length=0;lastPage=-1;send('reset')};
+$('probe').onclick=()=>send('probe');
+$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
+const dial=$('dial');
+let start, dragged=false;
+dial.onpointerdown=e=>{start=e.clientX-e.clientY;dragged=false;dial.setPointerCapture(e.pointerId)};
+dial.onpointermove=e=>{
+ if(!dial.hasPointerCapture(e.pointerId))return;
+ const diff=e.clientX-e.clientY-start;
+ if(Math.abs(diff)>14){turn(Math.sign(diff));dragged=true;start+=diff}
+};
+dial.onclick=e=>{if(!dragged||!e.detail)press(focus)};
+let wheelAt=0;
+dial.onwheel=e=>{e.preventDefault();if(Date.now()-wheelAt>90){turn(Math.sign(e.deltaY));wheelAt=Date.now()}};
+window.onkeydown=e=>{
+ if($('prefs').open || e.target.matches('select,input') || e.metaKey || e.ctrlKey)return;
+ if(e.key==='Enter' && e.target.matches('button:not(#dial,#prev,#next)'))return;
+ const action={ArrowLeft:()=>turn(-1),ArrowRight:()=>turn(1),ArrowUp:()=>turn(-1),ArrowDown:()=>turn(1),Enter:()=>press(focus),Escape:back}[e.key];
+ if(action){e.preventDefault();action()}
+};
+const events=new EventSource('/events');
+events.onerror=()=>statusText('Reconnecting…');
+events.onmessage=e=>{
+ const m=JSON.parse(e.data);
+ if(m.reload)location.reload();
+ if(m.status)statusText(m.status);
+ if(m.options){pending.forEach(clearTimeout);pending.clear();$('prefs').close();options=m.options;$('name').textContent=m.title;$('version').textContent='v'+m.version;lastPage=-1;historyStack.length=0}
+ if(m.png)display(m);
+};
+</script>
+</html>

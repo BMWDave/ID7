@@ -1,0 +1,108 @@
+{
+  "id": "jinetix_flex_fuel",
+  "title": "Flex Fuel",
+  "description": "The ethanol content of your fuel (E%) live from the engine unit (MHD, bootmod3 or any flex fuel kit that feeds the DME), how much E85 and pump fuel to fill for a target blend (litres, US or UK gallons), and its history. Auto checks MHD ECA (5D55, temporary identifiers), bootmod3 and standard sources.",
+  "version": "0.18.0",
+  "vendor": "Jinetix",
+  "loggingId": "BD01",
+  "iconGlyph": "jinetix-flex-fuel",
+  "mguHmi": ["ID7"],
+  "requires": { "idrive7-renderd": "2.1.18", "mgu-inputgate": "1.1.0" },
+  "signals": {
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": ["sendTasuRequest"],
+      "_broadcasts": ["sendTasuResponse"]
+    },
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "_optional": "Send Check: the outside temperature (is the intake air heat-soaked)",
+      "ExteriorTemperature": "s"
+    },
+    "de.bmw.infotainment.vehicle.TPMS": {
+      "_optional": "Send Check: tyre pressures against the car's own targets",
+      "statusTyrePressure": "rs",
+      "statusTargetTyrePressure": "rs"
+    },
+    "de.bmw.infotainment.navigation.positioning.Positioning": {
+      "_optional": "Station Truth's station by itself (where the car stood at a fill-up)",
+      "_instances": "Main_Instance",
+      "currentLocation": "rs",
+      "rawPositionData": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "_optional": "Pull Guard's start and end of a pull (the engine's torque)",
+      "statusActualValueTorque2": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "_optional": "Pull Guard's engine speed",
+      "statusEngineSpeed2": "rs",
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "the Pulls page's charts only while stopped",
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.KombiIF": {
+      "_optional": "the fuel in the tank for the fill-up planner (set by hand without it)",
+      "statusRangeTankStatus": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Flex Fuel",
+      "buttons": [
+        ["BTN_PAGE", "Next page"],
+        ["BTN_PROBE", "Check sources again"],
+        ["BTN_SETTINGS", "Settings"]
+      ]
+    }
+  ],
+  "settings": [
+    {"key": "source", "label": "Read E% from", "type": "choice", "default": "auto",
+     "options": [["auto", "Auto (MHD, bootmod3, standard)"], ["MHD", "MHD ECA (CAN, 5D55)"], ["550D", "DME identifier 550D"], ["OBD52", "OBD-II PID 52"],
+       ["RAM", "bootmod3"], ["manual", "Manual Entry"]]},
+    {"key": "interval", "label": "Read every", "type": "number", "unit": "s", "default": 5, "markDefault": true,
+     "steps": [2, 5, 10, 30]},
+    {"key": "target", "label": "Target ethanol", "type": "number", "unit": "%", "default": 40,
+     "steps": [0, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85]},
+    {"key": "volumeUnit", "label": "Volume unit", "type": "choice", "default": "gal",
+     "options": [["gal", "US gallons"], ["l", "Litres (L)"], ["uk", "UK gallons (Imperial)"]]},
+    {"key": "tankMode", "label": "Fuel tank size", "type": "choice", "default": "auto",
+     "options": [["auto", "Auto (learned after refueling)"], ["manual", "Manual Entry"]]},
+    {"key": "tankSize", "label": "Tank capacity (until learned in Auto)", "type": "number", "unit": "L", "default": 60,
+     "unitBy": "volumeUnit", "units": {
+       "gal": {"unit": "US gal", "mul": 0.2641720523581484, "decimals": 1, "showBase": true},
+       "uk": {"unit": "UK gal", "mul": 0.21996924829908776, "decimals": 1, "showBase": true}
+     },
+     "steps": [25, 30, 35, 40, 42, 45, 50, 52, 55, 57, 59, 60, 63, 65, 68, 70, 74, 78, 80, 83, 83.279059248, 85, 90.849882816]},
+    {"key": "fillMode", "label": "Fill up", "type": "choice", "default": "full",
+     "options": [["full", "A full tank"], ["to", "To an amount in the tank (Fill amount)"], ["add", "Adding an amount (Fill amount)"]]},
+    {"key": "fillLitres", "label": "Fill amount", "type": "number", "unit": "L", "default": 37.85411784, "when": {"fillMode": ["to", "add"]},
+     "unitBy": "volumeUnit", "units": {
+       "gal": {"unit": "US gal", "mul": 0.2641720523581484, "decimals": 1, "showBase": true},
+       "uk": {"unit": "UK gal", "mul": 0.21996924829908776, "decimals": 1, "showBase": true}
+     },
+     "steps": [1, 2, 3, 3.785411784, 4, 4.54609, 5, 6, 7, 7.570823568, 8, 9, 9.09218, 10, 11, 11.356235352, 12, 13, 13.63827, 14, 15, 15.141647136, 16, 17, 18, 18.18436, 18.92705892, 19, 20, 21, 22, 22.712470704, 22.73045, 23, 24, 25, 26, 26.497882488, 27, 27.27654, 28, 29, 30, 30.283294272, 31, 31.82263, 32, 33, 34, 34.068706056, 35, 36, 36.36872, 37, 37.85411784, 38, 39, 40, 40.91481, 41, 41.639529624, 42, 43, 44, 45, 45.424941408, 45.4609, 46, 47, 48, 49, 49.210353192, 50, 50.00699, 51, 52, 52.995764976, 53, 54, 54.55308, 55, 56, 56.78117676, 57, 58, 59, 59.09917, 60, 60.566588544, 61, 62, 63, 63.64526, 64, 64.352000328, 65, 66, 67, 68, 68.137412112, 68.19135, 69, 70, 71, 71.922823896, 72, 72.73744, 73, 74, 75, 75.70823568, 76, 77, 77.28353, 78, 79, 79.493647464, 80, 81, 81.82962, 82, 83, 83.279059248, 84, 85, 86, 86.37571, 87, 87.064471032, 88, 89, 90, 90.849882816, 90.9218, 91, 92, 93, 94, 94.6352946, 95, 95.46789, 96, 97, 98, 98.420706384, 99, 100, 100.01398, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150]},
+    {"key": "e85Share", "label": "Ethanol in the station's E85", "type": "number", "unit": "%", "default": 85,
+     "steps": [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90]},
+    {"key": "pumpName", "label": "Pump fuel you mix with", "type": "choice", "default": "pump",
+     "options": [["pump", "Pump fuel"], ["93", "93 octane"], ["91", "91 octane"], ["95", "95 (Super)"], ["98", "98 (Super Plus)"]]},
+    {"key": "pumpShare", "label": "Ethanol in the pump fuel", "type": "number", "unit": "%", "default": 10,
+     "labels": {"0": "0 % (E0)", "5": "5 % (E5)", "10": "10 % (E10)"}, "steps": [0, 5, 10]},
+    {"key": "manualE", "label": "Flex gauge reading", "type": "number", "unit": "%", "default": 10, "when": {"source": ["manual"]},
+     "steps": [0, 5, 8, 9, 10, 11, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85]},
+    {"key": "pullGuard", "label": "Pull Guard (read the engine unit through full-throttle pulls, Pulls page)", "type": "bool", "default": true},
+    {"key": "historyDays", "label": "History shows", "type": "number", "unit": "days", "default": 30,
+     "steps": [1, 7, 30, 90, 365]},
+    {"key": "theme", "label": "Colour theme", "type": "choice", "default": "m_tricolour",
+     "options": [["m_red", "M Red"], ["m_tricolour", "M Tricolour"], ["ice", "Ice White"], ["amber", "Night Amber"]]},
+    {"key": "layout", "label": "Screen layout", "type": "choice", "default": "full",
+     "options": [["full", "Full screen"], ["standard", "Standard"]]},
+    {"key": "renderer", "label": "Renderer", "type": "choice", "default": "auto",
+     "options": [["auto", "GPU 60 fps (default)"], ["software", "Software"]]},
+    {"key": "demo", "label": "Demo data", "type": "choice", "default": "off", "aliases": {"auto": "off"},
+     "options": [["off", "Off"], ["on", "On (sample data)"]]}
+  ]
+}

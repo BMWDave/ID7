@@ -1,0 +1,9 @@
+{
+  "name": "mgu-app-kit",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "emulator": "node kit/tools/emulator/server.js",
+    "test:emulator": "node kit/tools/test_emulator.js"
+  }
+}
