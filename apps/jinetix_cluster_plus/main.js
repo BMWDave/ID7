@@ -105,13 +105,13 @@ require('./kit/mgu').run({
                 ['Readout','Signal','Raw','Live value','Panel layer'].forEach((s,k)=>text(s,cols[k],136,22,t.dim));
                 rows.forEach((r,j)=>{
                     [L.items[j][1],r.signal,r.raw,r.value,r.layer].forEach((v,k)=>
-                        text(v.slice(0,28),cols[k],181+j*41,k===4?21:23,k===1&&v==='Receiving'?t.accent:t.text));
+                        text(v.slice(0,28),cols[k],175+j*38,k===4?21:23,k===1&&v==='Receiving'?t.accent:t.text));
                 });
-                text('Boost raw · FES gauge kPa or DME absolute kPa     /     Live value · psi',45,486,21,t.dim);
+                text('Boost · kPa to psi     /     Exhaust flap · DME output % / condition flag',45,486,21,t.dim);
             }else if(page===1){
                 ['Readout','Panel X','Panel Y','Size','Align','Output'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],91,23,t.dim));
                 L.items.forEach((a,j)=>{
-                    const p=draft[j],y=141+j*46;
+                    const p=draft[j],y=134+j*41;
                     [a[1],p.x,p.y,p.size,p.align,p.enabled?'Enabled':'Off'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
                 });
                 text('1920 × 720   ·   X follows alignment   ·   '+(JSON.stringify(draft)===JSON.stringify(service.saved)?'Saved':'Unsaved changes'),62,478,23,t.accent);

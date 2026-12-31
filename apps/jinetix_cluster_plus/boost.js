@@ -20,6 +20,7 @@ function boostMeter(sample,p){
         line(a-4,35,a+3,43,1.9,white);
         label(String(i*15),a,67,20,white);
     }
+    if(p.boostNumber)label(value.toFixed(1),132,22,21,white);
     label('psi',178,22,21,white);
     return {x,y,w,h,lines,labels};
 }

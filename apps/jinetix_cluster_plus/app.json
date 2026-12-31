@@ -1,11 +1,11 @@
 {
-  "id":"jinetix_cluster_plus", "version":"0.5.0", "vendor":"Jinetix", "loggingId":"BD02",
-  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, engine temperatures, boost, MHD ethanol and map slot.",
+  "id":"jinetix_cluster_plus", "version":"0.6.0", "vendor":"Jinetix", "loggingId":"BD02",
+  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, engine temperatures, exhaust flap, boost, MHD ethanol and map slot.",
   "iconGlyph":"jinetix-cluster-plus", "mguHmi":["ID7"], "autostart":true,
   "requires":{"cluster-render":"0.11.10","idrive7-renderd":"2.1.18","mgu-inputgate":"1.1.0"},
   "signals":{
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu":{
-      "_optional":"MHD and boost fallback","_instances":"SystemFunctionsInternalTasuInst1",
+      "_optional":"Exhaust flap, MHD and boost fallback","_instances":"SystemFunctionsInternalTasuInst1",
       "_methods":["sendTasuRequest"],"_broadcasts":["sendTasuResponse"]
     },
     "de.bmw.infotainment.vehicle.Vehicle2":{"statusCarSpeed2":"rs"},
@@ -19,6 +19,7 @@
   ]}],
   "settings":[
     {"key":"autoOverlay","label":"Start overlays with vehicle","type":"bool","default":false},
+    {"key":"boostNumber","label":"Show boost value beside psi","type":"bool","default":false},
     {"key":"temperature","label":"Temperature unit","type":"choice","default":"F","options":[["F","Fahrenheit"],["C","Celsius"]]}
   ]
 }

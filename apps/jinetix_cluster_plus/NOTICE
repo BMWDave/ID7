@@ -5,3 +5,6 @@ ECO PRO signal references: github.com/eroobeeroo/idrive7-cluster-info and github
 MHD ECA uses the shared MIT-licensed reader derived from Alex Perea's work (kit/mhd/NOTICE).
 5D55 map metadata reference: IterioDev Live Adjustments 1.3.0, https://github.com/IterioDev/car-apps
 Boost signal references: ALMSTRA/idv7lol (8851d93) and eroobeeroo/idrive7-cluster-info (9c45535).
+Exhaust output and condition references: https://emdzej.github.io/ediabasx-docs-sgbd/sgbd/dme8ff_r/
+Regulated flap scaling reference: IterioDev Live Adjustments 1.3.0, https://github.com/IterioDev/car-apps
+BMW output vs. command: cauliflowermossgrape/idrive7-apps, apps/live_adjustments/real_adapters.js (0a5f8bb).

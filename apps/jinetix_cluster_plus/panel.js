@@ -25,6 +25,21 @@ function boostRaster(sample,p){
     labels.forEach(args=>cv.text(...args,{font:'barlow',align:'center',literal:true}));
     return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
 }
+function flapRaster(state,p){
+    if(state!=='OPEN'&&state!=='CLOSED')return null;
+    const h=p.size,w=Math.round(h*174/82),y=Math.round(p.y-h/2);
+    const x=p.align==='left'?p.x:p.align==='right'?p.x-w:Math.round(p.x-w/2);
+    if(x<0||x+w>1920||y<0||y+h>720)return null;
+    const mask=require('./tip'),rgba=Buffer.alloc(mask.length*4);
+    const rgb=state==='OPEN'?[67,220,117]:[147,155,164];
+    for(let i=0;i<mask.length;i++){
+        for(let c=0;c<3;c++)rgba[i*4+c]=Math.round(rgb[c]*mask[i]/255);
+        rgba[i*4+3]=mask[i];
+    }
+    const cv=new Canvas(w,h);
+    cv.drawPicture(rgba,174,82,0,0,w,h);
+    return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
+}
 function panel(onState,connect) {
     let socket,ready=false,buf=Buffer.alloc(0),seq=0,retry;
     const states=new Map(), wanted=new Map(), sent=new Map();
@@ -100,9 +115,9 @@ function panel(onState,connect) {
         for(const e of entries){
             // A preview and live value can be identical. Keep their lifetimes separate.
             const preview=!!(e.permit&&e.permit());
-            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color,prev=wanted.get(id);
+            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color+':'+!!e.p.boostNumber,prev=wanted.get(id);
             if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
-            const img=id===7?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
+            const img=id===8?flapRaster(e.text,e.p):id===7?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
             if(!img){
                 blocked=true;
                 states.set(id,'Outside bounds');
@@ -120,4 +135,4 @@ function panel(onState,connect) {
     }
     return {update,close,state:id=>states.get(id)||(wanted.has(id)?'Connecting':'Idle')};
 }
-module.exports={panel,json,raster,boostRaster};
+module.exports={panel,json,raster,boostRaster,flapRaster};

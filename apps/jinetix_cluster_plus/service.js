@@ -9,7 +9,7 @@ function create(ctx,makePanel,makeFuel) {
     const values={},subs={},raw={};
     const labels=require('./labels').open(ctx.dataDir);
     const currentMode=()=>L.driveMode(raw[0]);
-    let fuel, fuelStarted=false,pressure;
+    let fuel, fuelStarted=false,pressure,flap;
     function diagnosticsLink(){
         if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
         return fuel;
@@ -54,7 +54,8 @@ function create(ctx,makePanel,makeFuel) {
             if(saved[i].enabled&&values[i]&&(!sample||sample.id!==i+1))
                 entries.push({id:i+1,text:values[i],p:saved[i],color:i===0?L.modeColor(currentMode()):undefined});
         }
-        if(sample&&parked())entries.push(sample);
+        if(sample&&parked())entries.push(Object.assign({},sample));
+        for(const e of entries)if(e.id===7)e.p=Object.assign({},e.p,{boostNumber:!!settings.get('boostNumber')});
         blocked=false;
         if(!entries.length){
             if(output)output.close();
@@ -102,6 +103,22 @@ function create(ctx,makePanel,makeFuel) {
             if(fuel&&fuelStarted)fuel.stop();
             fuelStarted=false;
             for(const i of [1,2,3]){delete subs[i];delete values[i];delete raw[i];}
+        }
+        if(live&&saved[7].enabled){
+            if(!flap){
+                subs[7]={status:'Waiting'};
+                try{
+                    flap=require('./flap').create(diagnosticsLink().link,(state,value,reason,flag)=>{
+                        raw[7]=(value||'—')+(flag==null?'':' / '+flag);
+                        subs[7]={status:reason};
+                        if(values[7]!==state){values[7]=state;paint();}
+                    },parked);
+                }catch(e){subs[7].status='Startup error';log.warn(String(e));}
+            }
+        }else{
+            if(flap)flap.stop();
+            flap=null;
+            delete values[7];delete raw[7];delete subs[7];
         }
         const boost=live&&saved[6].enabled;
         if(boost&&!pressure){

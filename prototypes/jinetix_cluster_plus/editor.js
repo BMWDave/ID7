@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), app = 'jinetix_cluster_plus';
-const names = {mode:'Drive mode', ethanol:'Ethanol', active:'MHD Active', map:'Map slot', coolant:'Coolant', oil:'Oil', boost:'Boost'};
+const names = {mode:'Drive mode', ethanol:'Ethanol', active:'MHD Active', map:'Map slot', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap'};
 const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
@@ -18,14 +18,15 @@ function defaults() {
         ethanol:{...item('E40 (38)',0,683,20),x:50}, active:item('ACTIVE E38',467,497,24,false),
         map:item('MAP 2',467,536,24,false),
         coolant:{...item('C: 196°F',0,696,16),x:1839}, oil:{...item('O: 214°F',0,677,16),x:1781,align:'left'},
-        boost:{...item('14.2 PSI',0,318,20),x:279,align:'left'}
+        boost:{...item('14.2 PSI',0,318,20),x:279,align:'left'},
+        flap:{...item('OPEN',0,243,26),x:279,align:'left'}
     };
     return {
         mode:item('SPORT+',816,603,36),
         ethanol:item('E40 (38)',346,562,39), active:item('ACTIVE E38',346,607,23,false),
         map:item('MAP 2',492,606,24,false),
         coolant:item('C: 196°F',1255,563,26), oil:item('O: 214°F',1255,606,26),
-        boost:item('14.2 PSI',816,215,20,false)
+        boost:item('14.2 PSI',816,215,20,false),flap:{...item('OPEN',0,243,26,false),x:279,align:'left'}
     };
 }
 function validate(data) {
@@ -33,6 +34,8 @@ function validate(data) {
     const out=defaults();
     for(const id of Object.keys(out)) {
         const w=data.widgets[id];
+        if(id==='flap'&&!w)continue;
+        if(id==='boost'&&w)out.boost.boostNumber=w.boostNumber===true;
         if(data.width===1632 && w && Number.isInteger(w.x)) w.x=Math.round(w.x*1920/1632);
         if(![1632,1920].includes(data.width)||data.height!==720) throw Error('Unexpected canvas size.');
         if(w && w.align===undefined)w.align='center';
@@ -92,7 +95,15 @@ function render() {
         if(!w.visible)continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        if(id==='boost'){
+        if(id==='flap'){
+            const state=w.sample.trim().toUpperCase();
+            if(!['OPEN','CLOSED'].includes(state)){warnings.push('Use OPEN or CLOSED for exhaust flap');continue;}
+            const width=Math.round(w.size*174/82),x=w.align==='left'?0:w.align==='right'?-width:-width/2;
+            const box=el('foreignObject',{x,y:-w.size/2,width,height:w.size});
+            const icon=document.createElement('div');
+            icon.style.cssText='width:100%;height:100%;mask:url(exhaust.svg) center/contain no-repeat;background:'+(state==='OPEN'?'#43dc75':'#939ba4');
+            box.append(icon);g.append(box);$('widgets').append(g);
+        }else if(id==='boost'){
             const meter=boostMeter(w.sample,w);
             if(!meter){warnings.push('Enter a numeric boost sample');continue;}
             g.setAttribute('transform','translate('+meter.x+' '+meter.y+')');
@@ -120,13 +131,16 @@ function render() {
     $('note').textContent=warnings.join(' · ')||'Native indicators and warnings require in-car verification.';
     $('undo').disabled=!histories[profile].length;
 }
+$('boostNumber').onchange=()=>{remember();layout.boost.boostNumber=$('boostNumber').checked;render();save();};
 function controls(){
+    $('boostOption').hidden=selected!=='boost';
+    $('boostNumber').checked=!!layout.boost.boostNumber;
     for(const k of fields)$(k).value=k==='visible'?Number(layout[selected][k]):layout[selected][k];
     for(const b of $('layers').children){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',map:'Map slot shows the selected MHD multi-map slot on supported 5D55 tunes. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',map:'Map slot shows the selected MHD multi-map slot on supported 5D55 tunes. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
 function switchProfile(){
