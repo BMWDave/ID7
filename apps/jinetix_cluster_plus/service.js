@@ -6,7 +6,20 @@ function create(ctx,makePanel) {
     let saved=L.read(ctx.dataDir), running=!!settings.get('autoOverlay'), panic=false;
     let screen=false,zeroUntil=0,sample=null,expiry,previewTimer,output;
     let status='Idle',blocked=false;
-    const values={},subs={};
+    const values={},subs={},raw={};
+    function diagnostics(){
+        return L.items.map((a,i)=>{
+            const sub=subs[i===0?'mode':'temp'], enabled=saved[i].enabled;
+            const live=[0,4,5].includes(i),preview=sample&&sample.id===i+1&&parked();
+            const signal=!live?'Preview only':!enabled?'Disabled':panic?'Paused':!running?'Stopped':
+                !sub?'Inactive':sub.error?'Signal error':sub.stale?'Stale':values[i]?'Receiving':
+                sub.last?'Invalid value':sub.proxy&&!sub.proxy.available?'Unavailable':'Waiting';
+            const active=preview||signal==='Receiving';
+            const layer=active&&output&&output.state?output.state(i+1):'—';
+            return {signal,raw:live&&enabled&&running&&raw[i]!=null?String(raw[i]).slice(0,16):'—',
+                value:signal==='Receiving'?values[i]:'—',layer:preview?'Sample · '+layer:layer};
+        });
+    }
     function parked(){return screen&&!panic&&Date.now()<zeroUntil;}
     function stopPreview(){clearTimeout(previewTimer);sample=null;}
     function paint(){
@@ -20,7 +33,7 @@ function create(ctx,makePanel) {
         blocked=false;
         if(!entries.length){
             if(output)output.close();
-            status=panic?'Paused':!running?'Off':saved.some(p=>p.enabled)?'Waiting for live readings':'Enable a readout and save';
+            status=panic?'Paused':!running?'Off':saved.some(p=>p.enabled)?'Waiting for live readings':'Enable a readout';
             return;
         }
         if(!output)output=(makePanel||require('./panel').panel)(s=>{status=s;});
@@ -37,10 +50,11 @@ function create(ctx,makePanel) {
         sub.promise=signals.watch(iface,'1',{[field]:v=>{
             if(subs[key]!==sub)return;
             clearTimeout(sub.timer);
-            sub.timer=setTimeout(()=>{stale();paint();},pollMs*3);
+            sub.last=Date.now();sub.stale=false;
+            sub.timer=setTimeout(()=>{sub.stale=true;stale();paint();},pollMs*3);
             receive(v||{});
         }},log,{pollMs});
-        sub.promise.catch(e=>log.warn(String(e)));
+        sub.promise.then(res=>{sub.proxy=res;sub.error=res.error;}).catch(e=>{sub.error=String(e);log.warn(sub.error);});
     }
     function sync(){
         const live=running&&!panic;
@@ -51,25 +65,27 @@ function create(ctx,makePanel) {
             else expiry=setTimeout(()=>{zeroUntil=0;stopPreview();paint();},3200);
         },1000,()=>{clearTimeout(expiry);zeroUntil=0;stopPreview();});
         watch('mode',live&&saved[0].enabled,'de.bmw.infotainment.drivingexcitement.FES','statusFESVehicleDynamicSwitchHMI',v=>{
+            raw[0]=v.actualValueModeDrivingExperience;
             const m=L.driveMode(v.actualValueModeDrivingExperience);
             if(m!==values[0]){values[0]=m;paint();}
-        },10000,()=>{delete values[0];});
+        },10000,()=>{delete values[0];delete raw[0];});
         watch('temp',live&&(saved[4].enabled||saved[5].enabled),vehicle+'CDS','statusEngineTemperature',v=>{
+            raw[4]=v.temperatureEngineDrive;raw[5]=v.temperatureEngineOilDrive;
             const unit=settings.get('temperature')==='C'?'C':'F';
             const c=L.temperature(v.temperatureEngineDrive,unit),o=L.temperature(v.temperatureEngineOilDrive,unit);
             values[4]=c&&'COOLANT '+c; values[5]=o&&'OIL '+o;paint();
-        },5000,()=>{delete values[4];delete values[5];});
+        },5000,()=>{delete values[4];delete values[5];delete raw[4];delete raw[5];});
         paint();
     }
     settings.onChange(k=>{
-        if(k==='autoOverlay')running=!!settings.get(k);
-        if(k==='temperature')watch('temp',false,null,null,null,null,()=>{delete values[4];delete values[5];});
+        // Startup preference is read only when the app starts.
+        if(k==='temperature')watch('temp',false,null,null,null,null,()=>{delete values[4];delete values[5];delete raw[4];delete raw[5];});
         sync();
     });
     if(ctx.onPanic)ctx.onPanic(on=>{panic=on;sync();});
     sync();
     return {
-        parked, get running(){return running;},get saved(){return saved;},
+        parked, diagnostics, get running(){return running;},get saved(){return saved;},
         get previewing(){return !!sample;},
         get status(){return blocked?'Outside panel or lower band':status;},
         show(on){screen=on;sync();},
@@ -78,14 +94,20 @@ function create(ctx,makePanel) {
         preview(i,p){
             if(!parked())return;
             stopPreview();
-            sample={id:i+1,text:L.items[i][2],p};
+            const trial={id:i+1,text:L.items[i][2],p,permit:()=>sample===trial&&parked()};
+            sample=trial;
             previewTimer=setTimeout(()=>{stopPreview();paint();},30000);
             paint();
         },
-        save(points){
+        save(points,enableIndex){
             if(!parked())return false;
             L.save(ctx.dataDir,points);
-            saved=points.map(p=>Object.assign({},p));stopPreview();sync();return true;
+            saved=points.map(p=>Object.assign({},p));
+            if(enableIndex!==undefined){
+                stopPreview();
+                if(saved[enableIndex].enabled)running=true;
+            }
+            sync();return true;
         }
     };
 }

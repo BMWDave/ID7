@@ -7,9 +7,10 @@ require('./kit/mgu').run({
         const G=require('./kit/gauges'), service=ctx.background||create(ctx);
         const draft=service.saved.map(p=>Object.assign({},p));
         let i=0,step=1,page=0,message='',last='',shown=false;
-        const tabs=['Position','Coordinates'];
+        const tabs=['Position','Coordinates','Diagnostics'];
         function act(key){
-            if(key==='LIST')page=1-page;
+            if(key==='LIST')page=page===1?0:1;
+            else if(key==='DIAG')page=page===2?0:2;
             else if(page)return;
             else if(!service.parked())return;
             else {
@@ -19,21 +20,30 @@ require('./kit/mgu').run({
                 if(key==='STEP')step=step===1?5:step===5?10:1;
                 if(key==='PREVIEW'){if(service.previewing)service.cancel();else service.preview(i,p);}
                 if(key==='RUN')service.toggle();
-                if(key==='ENABLE'&&[0,4,5].includes(i))p.enabled=!p.enabled;
-                if(key==='SAVE'){
-                    try{if(service.save(draft))message='Positions saved';}catch(e){message='Save failed';}
-                }
+                const toggle=key==='ENABLE'&&[0,4,5].includes(i);
+                if(toggle)p.enabled=!p.enabled;
                 const move={LEFT:['x',-1],RIGHT:['x',1],UP:['y',-1],DOWN:['y',1],SMALL:['size',-1],BIG:['size',1]}[key];
                 if(move){
                     L.nudge(p,move[0],move[1]*step);
-                    if(service.previewing)service.preview(i,p);
+                }
+                if(move||toggle){
+                    try{
+                        if(!service.save(draft,toggle?i:undefined))throw Error('Locked');
+                        if(service.previewing)service.preview(i,p);
+                        message='Saved';
+                    }catch(e){
+                        Object.assign(p,service.saved[i]);
+                        service.cancel();message='Save failed · Change reverted';
+                    }
                 }
             }
-            if(page)service.cancel();
+            if(page===1)service.cancel();
             return draw(true);
         }
         async function draw(force){
-            const idle=!service.parked(),state=[idle,service.status,service.previewing,service.running,page].join('/');
+            const idle=!service.parked(),rows=service.diagnostics();
+            const state=[idle,service.status,service.previewing,service.running,page,ctx.settings.get('autoOverlay'),
+                JSON.stringify(rows)].join('/');
             if(!force&&state===last)return 250;
             last=state;
             const t=ctx.theme(), cv=ctx.canvas(1600,520).clear(t.bg);
@@ -42,7 +52,17 @@ require('./kit/mgu').run({
             if(idle){
                 text('Positioning locked',52,155,44);
                 text('Park the vehicle and wait for a valid zero-speed signal.',52,218,28,t.dim);
-            }else if(page){
+            }else if(page===2){
+                const cols=[45,355,620,825,1190];
+                text('Renderer · '+service.status,45,86,26,t.accent);
+                text('Session '+(service.running?'on':'off')+'    /    Startup '+(ctx.settings.get('autoOverlay')?'on':'off'),1060,86,23,t.dim);
+                ['Readout','Signal','Raw','Live value','Panel layer'].forEach((s,k)=>text(s,cols[k],136,22,t.dim));
+                rows.forEach((r,j)=>{
+                    [L.items[j][1],r.signal,r.raw,r.value,r.layer].forEach((v,k)=>
+                        text(v.slice(0,28),cols[k],181+j*41,k===4?21:23,k===1&&v==='Receiving'?t.accent:t.text));
+                });
+                text('FES · Drive mode     /     CDS · Coolant and oil     /     Speed · 0 km/h',45,486,21,t.dim);
+            }else if(page===1){
                 ['Readout','Panel X','Panel Y','Size','Output'].forEach((s,k)=>text(s,[62,535,765,995,1210][k],91,23,t.dim));
                 L.items.forEach((a,j)=>{
                     const p=draft[j],y=141+j*46;
@@ -53,8 +73,9 @@ require('./kit/mgu').run({
                 const p=draft[i],canLive=[0,4,5].includes(i);
                 text(L.items[i][1],48,111,42);
                 text('X  '+p.x+'     Y  '+p.y+'     Size  '+p.size,48,189,40,t.accent);
-                text(service.previewing?'Sample preview · 30 s timeout':message||(JSON.stringify(draft)===JSON.stringify(service.saved)?'Panel coordinates · 1920 × 720':'Unsaved changes · Select Save all'),48,244,24,t.dim);
-                text(service.status,48,291,25,t.warn);
+                text(service.previewing?'Sample preview · 30 s timeout':message||'Changes save automatically',48,244,24,t.dim);
+                const r=rows[i];
+                text((service.previewing?r.layer:r.signal+(r.layer==='—'?'':' · '+r.layer)).slice(0,34),48,291,23,t.warn);
                 if(!cv.own){
                     text('Use the iDrive menu to select and move a readout.',48,365,24);
                     text('Step: '+step+' px    ·    '+(canLive?p.enabled?'Enabled':'Disabled':'Preview only'),48,415,26,t.dim);
@@ -63,7 +84,7 @@ require('./kit/mgu').run({
                 button('NEXT','Next readout',48,325,242);
                 button('STEP','Step  '+step+' px',305,325,218);
                 button('PREVIEW',service.previewing?'End preview':'Preview sample',48,405,242,service.previewing);
-                button('SAVE','Save all',305,405,218,true);
+                button('DIAG','Diagnostics',305,405,218);
                 button('UP','Up',782,90,188);
                 button('LEFT','Left',580,165,188);
                 button('RIGHT','Right',984,165,188);
@@ -71,17 +92,22 @@ require('./kit/mgu').run({
                 button('SMALL','Size -',660,341,206);
                 button('BIG','Size +',882,341,206);
                 button('RUN',service.running?'Stop overlays':'Start overlays',1210,96,337);
-                if(canLive)button('ENABLE',p.enabled?'Readout enabled':'Readout disabled',1210,178,337,p.enabled);
+                if(canLive)button('ENABLE',p.enabled?'Disable readout':'Enable readout',1210,178,337,p.enabled);
                 else text('Preview only',1220,218,24,t.dim);
                 text('Start overlays with vehicle',1218,304,23,t.dim);
                 text(ctx.settings.get('autoOverlay')?'On':'Off',1218,345,28);
                 text('Change in Settings',1218,389,22,t.dim);
-                text('Keep clear of warnings and the lower status strip.',608,468,21,t.dim);
+                text('Lower strip · Parked preview only. Keep warnings clear.',608,468,21,t.dim);
             }
             G.frame(cv,t,tabs,page,[]);
             await ctx.ui.image('MAIN_GFX',cv);
         }
-        ctx.onTab(n=>{if(n!==page)return act('LIST');});
+        ctx.onTab(n=>{
+            if(n<0||n>=tabs.length||n===page)return;
+            page=n;
+            if(page===1)service.cancel();
+            return draw(true);
+        });
         ctx.spec.screens[0].buttons.forEach(b=>{if(b[0]!=='BTN_SETTINGS'){ctx.hideButton(b[0]);ctx.ui.onClick(b[0],()=>act(b[0]));}});
         ctx.ui.onVisible((name,on)=>{if(name==='MAIN'){shown=on;service.show(on);last='';}});
         ctx.onLayout(()=>{last='';});

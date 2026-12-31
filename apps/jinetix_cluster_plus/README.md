@@ -5,13 +5,13 @@ A Jinetix positioning tool for the KOMBI4 panel. Requires Cluster renderer 0.11.
 ## Position a readout
 
 1. Park safely. Open Position and wait for a current zero-speed reading. Select Next readout and Preview sample. Only the selected sample is simulated. It expires after 30 seconds without adjustment and stops when leaving the screen, losing the speed signal, or moving.
-2. Move with the four arrows. Step cycles through 1, 5 and 10 pixels and also applies to text size. Keep warnings, native readouts and navigation clear. Labels that cross panel edges or enter the reserved lower band at Y 646 are suppressed. The preview cannot detect all native obstructions.
-3. Choose Save all. Photograph Coordinates while parked. The origin is the upper left, with positive X right and positive Y down. Each position is a label center on a 1920 × 720 panel.
+2. Move with the four arrows. Step cycles through 1, 5 and 10 pixels and also applies to text size. Keep warnings, native readouts and navigation clear. Parked samples can enter the lower strip. Live labels are blocked when their bottom edge reaches Y 646. All labels must fit within the panel. The preview cannot detect all native obstructions.
+3. Adjustments save automatically. Photograph Coordinates while parked. The origin is the upper left, with positive X right and positive Y down. Each position is a label center on a 1920 × 720 panel.
 4. Run `npm run cluster` on the Mac, open [Layout Studio](http://127.0.0.1:7318/), select the matching profile and click Car coordinates. Enter the rows from the photo, apply and export the layout. Changes on the Mac do not automatically update the vehicle.
 
 ## Live display
 
-Drive mode, oil and coolant temperature use read-only vehicle signals. For each desired live item, toggle Readout disabled to enabled and save. Start overlays enables the current session. Verify all positions and values while parked before enabling Settings → Start overlays with vehicle. The platform launches the app at startup even when this switch is off. With the switch off, the overlay service remains idle until requested. Stop overlays ends the current session. Turn the startup switch off to keep it off next time.
+Drive mode, oil and coolant temperature use read-only vehicle signals. Choose Enable readout to start live output immediately. Start overlays resumes saved readouts after stopping. Diagnostics shows each signal, raw input, live value and renderer state. A submitted layer does not guarantee visibility. Verify all positions and values while parked before enabling Settings → Start overlays with vehicle. The startup preference takes effect on the next app launch, independently of the current session. The platform launches the app at startup even when this switch is off. With the switch off, the overlay service remains idle until requested. Stop overlays ends the current session. Turn the startup switch off to keep it off next time.
 
 Ethanol, MHD Active, map slot and boost are preview-only. No diagnostic polling is used. The panel uses Barlow SemiBold in white. Other style choices in the editor are design previews. Only positions, sizes and live enablement persist on the head unit.
 

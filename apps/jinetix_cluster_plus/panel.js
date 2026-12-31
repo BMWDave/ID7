@@ -6,27 +6,29 @@ function json(obj) {
     const b=Buffer.from(JSON.stringify(obj)),packet=Buffer.alloc(b.length+5);
     packet.writeUInt32LE(b.length+1,0); packet[4]=74; b.copy(packet,5); return packet;
 }
-function raster(text,p) {
+function raster(text,p,preview) {
     const opts={font:'barlow',align:'center',literal:true};
     const w=Math.ceil(new Canvas(1,1).textWidth(text,p.size,opts))+6,h=Math.ceil(p.size*1.25);
     const x=Math.round(p.x-w/2), y=Math.round(p.y-h/2);
-    if(x<0||x+w>1920||y<0||y+h>=646||w>450)return null;
+    if(x<0||x+w>1920||y<0||y+h>720||(!preview&&y+h>=646)||w>450)return null;
     const cv=new Canvas(w,h);
     cv.text(text,w/2,h/2+p.size*0.35,p.size,'#f4f7fb',opts);
     return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
 }
 function panel(onState,connect) {
     let socket,ready=false,buf=Buffer.alloc(0),seq=0,retry;
-    const wanted=new Map(), sent=new Map();
+    const states=new Map(), wanted=new Map(), sent=new Map();
     function write(obj){socket.write(json(obj));}
     function publish(id) {
         if(!ready||socket.destroyed)return;
+        if(wanted.has(id)&&wanted.get(id).permit&&!wanted.get(id).permit())wanted.delete(id);
         if(socket.bufferSize>524288){socket.destroy();return;}
         const img=wanted.get(id); let old=sent.get(id);
         if(!img){if(old){write({op:'drop',ref:id});sent.delete(id);}return;}
         const pos={x:img.x,y:img.y,w:img.w,h:img.h};
         // Fixed source texture per layer. Rebuild only on a size change.
         if(old&&(old.w!==img.w||old.h!==img.h)){write({op:'drop',ref:id});old=null;}
+        if(!old)states.set(id,'Submitted');
         if(!old)write(Object.assign({op:'layer',target:'panel',class:'overlay',kind:'image',ref:id,
             iw:img.w,ih:img.h,z:12,visible:1},pos));
         else write(Object.assign({op:'set',ref:id,visible:1},pos));
@@ -47,7 +49,7 @@ function panel(onState,connect) {
         s.on('error',()=>s.destroy());
         s.on('close',()=>{
             if(socket!==s)return;
-            socket=null;ready=false;sent.clear();buf=Buffer.alloc(0);
+            socket=null;ready=false;states.clear();sent.clear();buf=Buffer.alloc(0);
             onState('Renderer unavailable');
             if(wanted.size)retry=setTimeout(()=>{retry=null;open();},3000);
         });
@@ -66,31 +68,46 @@ function panel(onState,connect) {
                     ready=true;s.setTimeout(0);onState('Renderer connected');
                     wanted.forEach((v,id)=>publish(id));
                 }
-                if(ev.ev==='layer')onState('Panel · '+ev.state);
-                if(ev.ev==='error')onState('Renderer declined layer');
+                if(ev.ev==='layer'&&wanted.has(ev.ref)){
+                    states.set(ev.ref,String(ev.state)+(ev.reason?' · '+ev.reason:''));
+                    onState('Panel · '+ev.state);
+                }
+                if(ev.ev==='error'){
+                    states.set(ev.ref,ev.reason||'Rejected');
+                    onState('Renderer declined layer');
+                }
             }
         });
     }
     function close(){
         clearTimeout(retry);retry=null;
         if(socket)socket.destroy();
-        socket=null;ready=false;sent.clear();wanted.clear();buf=Buffer.alloc(0);
+        socket=null;ready=false;states.clear();sent.clear();wanted.clear();buf=Buffer.alloc(0);
     }
     function update(entries){
         const keep=new Set();
         let blocked=false;
         for(const e of entries){
-            const id=e.id,key=e.text+'@'+e.p.size,prev=wanted.get(id);
-            if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){keep.add(id);continue;}
-            const img=raster(e.text,e.p);
-            if(!img){blocked=true;continue;}
-            keep.add(id);wanted.set(id,Object.assign(img,{key,cx:e.p.x,cy:e.p.y}));
+            // A preview and live value can be identical. Never reuse preview clearance for live data.
+            const preview=!!(e.permit&&e.permit());
+            const id=e.id,key=e.text+'@'+e.p.size+':'+preview,prev=wanted.get(id);
+            if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
+            const img=raster(e.text,e.p,preview);
+            if(!img){
+                blocked=true;
+                states.set(id,!preview&&e.p.y+Math.ceil(e.p.size*1.25)/2>=645.5?'Lower band blocked':'Outside bounds');
+                continue;
+            }
+            keep.add(id);wanted.set(id,Object.assign(img,{key,permit:e.permit,cx:e.p.x,cy:e.p.y}));
             publish(id);
         }
         wanted.forEach((v,id)=>{if(!keep.has(id)){wanted.delete(id);publish(id);}});
-        if(!wanted.size)close();else open();
+        if(!wanted.size){
+            const denied=entries.map(e=>[e.id,states.get(e.id)]);
+            close();denied.forEach(pair=>states.set(pair[0],pair[1]));
+        }else open();
         return blocked;
     }
-    return {update,close};
+    return {update,close,state:id=>states.get(id)||(wanted.has(id)?'Connecting':'Idle')};
 }
 module.exports={panel,json,raster};
