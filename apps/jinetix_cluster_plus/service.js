@@ -1,19 +1,31 @@
 'use strict';
 const L=require('./layout');
 const vehicle='de.bmw.infotainment.vehicle.';
-function create(ctx,makePanel) {
+function create(ctx,makePanel,makeFuel) {
     const {settings,log,signals}=ctx;
     let saved=L.read(ctx.dataDir), running=!!settings.get('autoOverlay'), panic=false;
     let screen=false,zeroUntil=0,sample=null,expiry,previewTimer,output;
     let status='Idle',blocked=false;
     const values={},subs={},raw={};
+    let fuel;
+    function updateFuel(reading,result,status){
+        const data=[reading&&reading.value,reading&&reading.active,result.index];
+        const labels=[L.ethanol(data[0],data[1]),'ACTIVE E'+data[1],'MAP '+result.slot];
+        data.forEach((v,k)=>{
+            const i=k+1;
+            raw[i]=v;
+            values[i]=v==null?null:labels[k];
+            subs[i]={status:k===2?result.status||status:reading?'Invalid value':status};
+        });
+        paint();
+    }
     function diagnostics(){
         return L.items.map((a,i)=>{
-            const sub=subs[i===0?'mode':'temp'], enabled=saved[i].enabled;
-            const live=[0,4,5].includes(i),preview=sample&&sample.id===i+1&&parked();
+            const sub=subs[i===0?'mode':i<4?i:'temp'], enabled=saved[i].enabled;
+            const live=i<6,preview=sample&&sample.id===i+1&&parked();
             const signal=!live?'Preview only':!enabled?'Disabled':panic?'Paused':!running?'Stopped':
                 !sub?'Inactive':sub.error?'Signal error':sub.stale?'Stale':values[i]?'Receiving':
-                sub.last?'Invalid value':sub.proxy&&!sub.proxy.available?'Unavailable':'Waiting';
+                sub.status|| (sub.last?'Invalid value':sub.proxy&&!sub.proxy.available?'Unavailable':'Waiting');
             const active=preview||signal==='Receiving';
             const layer=active&&output&&output.state?output.state(i+1):'—';
             return {signal,raw:live&&enabled&&running&&raw[i]!=null?String(raw[i]).slice(0,16):'—',
@@ -58,6 +70,14 @@ function create(ctx,makePanel) {
     }
     function sync(){
         const live=running&&!panic;
+        const ethanol=live&&(saved[1].enabled||saved[2].enabled),map=live&&saved[3].enabled;
+        if(ethanol||map){
+            if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
+            fuel.run(ethanol,map);
+        }else if(fuel){
+            fuel.stop();
+            for(const i of [1,2,3]){delete subs[i];delete values[i];delete raw[i];}
+        }
         watch('speed',screen&&!panic,vehicle+'Vehicle2','statusCarSpeed2',v=>{
             zeroUntil=v.speedVehicleCentreOfGravity===0?Date.now()+3200:0;
             clearTimeout(expiry);

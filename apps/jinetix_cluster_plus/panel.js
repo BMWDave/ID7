@@ -12,7 +12,7 @@ function raster(text,p) {
     const x=p.align==='left'?p.x:p.align==='right'?p.x-w:Math.round(p.x-w/2), y=Math.round(p.y-h/2);
     if(x<0||x+w>1920||y<0||y+h>720||w>450)return null;
     const cv=new Canvas(w,h);
-    cv.text(text,w/2,h/2+p.size*0.35,p.size,'#f4f7fb',opts);
+    cv.text(text,w/2,h/2+p.size*0.35,p.size,require('./layout').modeColor(text),opts);
     return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
 }
 function panel(onState,connect) {

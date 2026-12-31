@@ -20,7 +20,7 @@
  * (503C05, where they were verified; 50480C, seen on another car) gets the same addresses. Another family
  * is "ROM not supported".
  */
-const { replyTo, NRC, hex } = require('./kit/diag');
+const { replyTo, NRC, hex } = require('../diag');
 
 const DME = 0x12;
 

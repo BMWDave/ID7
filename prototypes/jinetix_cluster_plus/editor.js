@@ -5,18 +5,24 @@ const names = {mode:'Drive mode', ethanol:'Ethanol', active:'MHD Active', map:'M
 const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
+function modeColor(text) {
+    if(/^SPORT\b/.test(text))return '#ff4144';
+    if(/^COMFORT\b/.test(text))return '#ffcf40';
+    if(/^ECO PRO\b/.test(text))return '#32aaff';
+    return '#f4f7fb';
+}
 function defaults() {
     const item = (sample,x,y,size,visible=true) => ({sample,align:'center',x:Math.round(x*1920/1632),y,size,weight:600,color:'#f4f7fb',visible});
     if(profile==='codedM') return {
-        mode:item('SPORT PLUS',839,540,33),
-        ethanol:item('E40',467,451,39), active:item('ACTIVE E40',467,497,24),
+        mode:{...item('SPORT PLUS',0,390,24),x:279,align:'left'},
+        ethanol:{...item('E40 (38)',0,683,20),x:50}, active:item('ACTIVE E38',467,497,24,false),
         map:item('MAP 2',467,536,24,false),
-        coolant:item('COOLANT 196°F',1186,451,28), oil:item('OIL 214°F',1186,497,28),
+        coolant:{...item('COOLANT 196°F',0,696,16),x:1839}, oil:{...item('OIL 214°F',0,677,16),x:1781,align:'left'},
         boost:item('14.2 PSI',839,364,36,false)
     };
     return {
         mode:item('SPORT PLUS',816,603,36),
-        ethanol:item('E40',346,562,39), active:item('ACTIVE E40',346,607,23),
+        ethanol:item('E40 (38)',346,562,39), active:item('ACTIVE E38',346,607,23,false),
         map:item('MAP 2',492,606,24,false),
         coolant:item('COOLANT 196°F',1255,563,26), oil:item('OIL 214°F',1255,606,26),
         boost:item('14.2 PSI',816,215,40,false)
@@ -85,7 +91,7 @@ function render() {
         if(!w.visible)continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        const t=el('text',{'text-anchor':{center:'middle',left:'start',right:'end'}[w.align],'dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:w.color});
+        const t=el('text',{'text-anchor':{center:'middle',left:'start',right:'end'}[w.align],'dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:id==='mode'?modeColor(w.sample):w.color});
         t.textContent=w.sample;
         g.append(t);$('widgets').append(g);
         const b=t.getBBox(), left=w.x+b.x, top=w.y+b.y, right=left+b.width, bottom=top+b.height;
@@ -104,7 +110,7 @@ function controls(){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({map:'Map slot is a placeholder. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode is independent of the cluster skin. Try COMFORT, SPORT PLUS or ECO PRO.',boost:'Optional boost readout. Sample gauge pressure only.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',map:'Map slot shows the selected MHD multi-map slot on supported 5D55 tunes. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode colors follow the mode automatically. Try COMFORT, SPORT PLUS or ECO PRO.',boost:'Optional boost readout. Sample gauge pressure only.'})[selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
 function switchProfile(){

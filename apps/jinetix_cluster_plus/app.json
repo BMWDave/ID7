@@ -1,9 +1,13 @@
 {
-  "id":"jinetix_cluster_plus", "version":"0.3.0", "vendor":"Jinetix", "loggingId":"BD02",
-  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and read-only drive mode and engine temperatures.",
+  "id":"jinetix_cluster_plus", "version":"0.4.0", "vendor":"Jinetix", "loggingId":"BD02",
+  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, engine temperatures, MHD ethanol and map slot.",
   "iconGlyph":"jinetix-cluster-plus", "mguHmi":["ID7"], "autostart":true,
   "requires":{"cluster-render":"0.11.10","idrive7-renderd":"2.1.18","mgu-inputgate":"1.1.0"},
   "signals":{
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu":{
+      "_optional":"MHD ethanol and map slot","_instances":"SystemFunctionsInternalTasuInst1",
+      "_methods":["sendTasuRequest"],"_broadcasts":["sendTasuResponse"]
+    },
     "de.bmw.infotainment.vehicle.Vehicle2":{"statusCarSpeed2":"rs"},
     "de.bmw.infotainment.drivingexcitement.FES":{"_optional":"Drive mode","statusFESVehicleDynamicSwitchHMI":"rs"},
     "de.bmw.infotainment.vehicle.CDS":{"_optional":"Coolant and oil temperatures","statusEngineTemperature":"rs"}

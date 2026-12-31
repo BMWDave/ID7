@@ -20,7 +20,7 @@ require('./kit/mgu').run({
                 if(key==='STEP')step=step===1?5:step===5?10:1;
                 if(key==='PREVIEW'){if(service.previewing)service.cancel();else service.preview(i,p);}
                 if(key==='RUN')service.toggle();
-                const toggle=key==='ENABLE'&&[0,4,5].includes(i);
+                const toggle=key==='ENABLE'&&i<6;
                 if(toggle)p.enabled=!p.enabled;
                 const move={LEFT:['x',-1],RIGHT:['x',1],UP:['y',-1],DOWN:['y',1],SMALL:['size',-1],BIG:['size',1]}[key];
                 if(move){
@@ -67,11 +67,11 @@ require('./kit/mgu').run({
                 ['Readout','Panel X','Panel Y','Size','Align','Output'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],91,23,t.dim));
                 L.items.forEach((a,j)=>{
                     const p=draft[j],y=141+j*46;
-                    [a[1],p.x,p.y,p.size,p.align,[0,4,5].includes(j)?p.enabled?'Enabled':'Off':'Preview only'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
+                    [a[1],p.x,p.y,p.size,p.align,j<6?p.enabled?'Enabled':'Off':'Preview only'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
                 });
                 text('1920 × 720   ·   X follows alignment   ·   '+(JSON.stringify(draft)===JSON.stringify(service.saved)?'Saved':'Unsaved changes'),62,478,23,t.accent);
             }else{
-                const p=draft[i],canLive=[0,4,5].includes(i);
+                const p=draft[i],canLive=i<6;
                 text(L.items[i][1],48,111,42);
                 text('X  '+p.x+'     Y  '+p.y+'     Size  '+p.size,48,189,40,t.accent);
                 text(service.previewing?'Sample preview · 30 s timeout':message||'Changes save automatically',48,244,24,t.dim);

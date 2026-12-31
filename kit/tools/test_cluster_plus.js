@@ -51,7 +51,7 @@ for(const align of ['left','right','center']){
     assert.equal(command(packets.length-2).x,P.raster(strip.text,strip.p).x);
 }
 const old=L.defaults();old.forEach(p=>delete p.align);
-L.save(dir,old);assert.deepEqual(L.read(dir),L.defaults());
+L.save(dir,old);assert(L.read(dir).every(p=>p.align==='center'));
 old[0].align='left';L.save(dir,old);assert.equal(L.read(dir)[0].align,'left');
 L.save(dir,L.defaults());
 assert(!P.raster('TEST',{x:960,y:719,size:30},true));
@@ -93,7 +93,7 @@ fes(2);
 watchers.statusEngineTemperature({temperatureEngineOilDrive:148});
 assert.equal(service.diagnostics()[0].raw,'2');
 assert.equal(service.diagnostics()[5].signal,'Receiving');
-assert.equal(service.diagnostics()[1].signal,'Preview only');
+assert.equal(service.diagnostics()[1].signal,'Disabled');
 assert.deepEqual(calls.pop().map(e=>e.text),['SPORT PLUS','OIL 212°F']);
 panic(true);assert.deepEqual(calls.pop(),[]);
 const startup=S.create(ctx,fake);assert(startup.running);assert(startup.saved[0].enabled);

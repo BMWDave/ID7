@@ -3,16 +3,16 @@ const fs = require('fs');
 const path = require('path');
 // Stable order shared with the Mac editor. X follows the alignment anchor. Y is always centered.
 const items = [
-    ['mode','Drive mode','SPORT PLUS',987,540,33],
-    ['ethanol','Ethanol','E40',549,451,39],
-    ['active','MHD Active','ACTIVE E40',549,497,24],
+    ['mode','Drive mode','SPORT PLUS',279,390,24,'left'],
+    ['ethanol','Ethanol','E40 (38)',50,683,20],
+    ['active','MHD Active','ACTIVE E38',549,497,24],
     ['map','Map slot','MAP 2',549,536,24],
-    ['coolant','Coolant','COOLANT 196°F',1395,451,28],
-    ['oil','Oil','OIL 214°F',1395,497,28],
+    ['coolant','Coolant','COOLANT 196°F',1839,696,16],
+    ['oil','Oil','OIL 214°F',1781,677,16,'left'],
     ['boost','Boost','14.2 PSI',987,364,36]
 ];
 function defaults() {
-    return items.map(a => ({x:a[3], y:a[4], size:a[5], enabled:false,align:'center'}));
+    return items.map(a => ({x:a[3], y:a[4], size:a[5], enabled:false,align:a[6]||'center'}));
 }
 function valid(p) {
     return p && (p.align===undefined || ['center','left','right'].includes(p.align)) && Number.isInteger(p.x) && p.x>=0 && p.x<=1920 && Number.isInteger(p.y) &&
@@ -57,4 +57,14 @@ function temperature(raw,unit) {
     if(!Number.isInteger(raw)||raw<0||raw>=255)return null;
     return Math.round(unit==='F'?(raw-48)*1.8+32:raw-48)+'°'+unit;
 }
-module.exports={items,defaults,read,save,nudge,driveMode,temperature};
+function modeColor(text) {
+    if(/^SPORT\b/.test(text))return '#ff4144';
+    if(/^COMFORT\b/.test(text))return '#ffcf40';
+    if(/^ECO PRO\b/.test(text))return '#32aaff';
+    return '#f4f7fb';
+}
+function ethanol(sensor,active) {
+    if(!Number.isInteger(sensor)||sensor<0||sensor>100)return null;
+    return 'E'+sensor+(Number.isInteger(active)&&active>=0&&active<=100?' ('+active+')':'');
+}
+module.exports={ethanol,modeColor,items,defaults,read,save,nudge,driveMode,temperature};
