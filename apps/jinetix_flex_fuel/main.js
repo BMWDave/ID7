@@ -76,7 +76,7 @@ mgu.run({
         /* ---------- volumes: kept in litres (as the car sends them), shown in the unit set ---------- */
         migrateVolumes(settings);
         const unit = () => unitOf(settings.get('volumeUnit'));
-        /** the tank's size Manual entry, in litres (the setting of the unit in use) */
+        /** the tank's size set manually, in litres (the setting of the unit in use) */
         const tankSet = () => num('tankSize', 60);
         /** where the size comes from: 'learned' (Auto, learned), 'waiting' (Auto, not learned yet: the setting), 'set' */
         const tankSource = () => (settings.get('tankMode') === 'manual' ? 'set' : learner.size() ? 'learned' : 'waiting');
@@ -89,7 +89,7 @@ mgu.run({
         /* ---------- the diagnostic link (reading only) and the reader ---------- */
         // the memory the link may read, all of it bootmod3's: its marker, the control blocks of the builds known
         // (bm3_blocks.js: the finder looks for E% in them, and a place found there is read from them), and the
-        // channel's address when Manual entry in bm3_ram.js. Nothing else, and never more than 64 bytes a read.
+        // channel's address when set manually in bm3_ram.js. Nothing else, and never more than 64 bytes a read.
         const memory = [{ target: DME, from: BLK.MARKER, length: 0xFF, piece: 0x40 }]
             .concat(BLK.BLOCKS.map((b) => ({ target: DME, from: b.base, length: BLK.BLOCK_SIZE, piece: 0x40 })));
         if (SET_RAM) [SET_RAM, SET_RAM.copy].forEach((m) => { if (m) memory.push({ target: DME, address: m.address, size: m.size }); });
@@ -239,7 +239,7 @@ mgu.run({
             return { l: handL !== null ? handL : Math.round(tank / 4), live: false };
         };
 
-        /* ---------- Pull Guard: the engine unit read through every full-throttle pull, then a verdict (pullguard.js) ---------- */
+        /* ---------- Automatic Pull Monitoring: the engine unit read through every full-throttle pull, then a verdict (pullguard.js) ---------- */
         const parked = parkedWatch(ctx, log);
         // driving after a fill-up counts towards the new fuel reaching the sensor (Station Truth), screen or not
         setInterval(() => { if (parked.moving()) stations.drive(10000); }, 10000);
@@ -260,7 +260,7 @@ mgu.run({
         const guardOn = () => settings.get('pullGuard') !== false && shown && !panic && !demo() && link.available;
         const feedGuard = (x) => {
             guard.enabled = guardOn();
-            // (the E% kept with a pull that may start now: none can while Pull Guard is off, e.g. the screen hidden;
+            // (the E% kept with a pull that may start now: none can while Automatic Pull Monitoring is off, e.g. the screen hidden;
             // signal() below still runs, so the full load is learned as before)
             if (!guard.active && guard.enabled) { const r = reading(); guard.e = r ? { value: r.value, source: r.source } : null; }
             const was = guard.active;
@@ -271,7 +271,7 @@ mgu.run({
         // Redline and Warm-Up read it, raw x 0.5 - 1023.5, 4095 and above no value
         ctx.signals.watch('de.bmw.infotainment.drivingexcitement.FES', '1', {
             statusActualValueTorque2: (v) => { const r = v && Number(v.actualValueTorqueCrankshaft); if (isNum(r) && r < 4095) feedGuard({ torque: r * 0.5 - 1023.5 }); },
-        }, log).then((s) => log.info('pull guard: engine torque ' + (s.error ? 'not available: ' + s.error : 'subscribed')));
+        }, log).then((s) => log.info('pull monitoring: engine torque ' + (s.error ? 'not available: ' + s.error : 'subscribed')));
         setInterval(() => guard.saveFull(), 5 * 60000);       // the full load it learns, kept now and then
         ctx.signals.watch('de.bmw.infotainment.vehicle.CDS', '1', {
             statusEngineSpeed2: (v) => { const r = v && Number(v.actualValueRPMEngineCrankshaft); if (isNum(r) && r !== 65535) feedGuard({ rpm: r * 0.25 }); },
@@ -280,7 +280,7 @@ mgu.run({
                 const o = v && v.temperatureEngineOilDrive, c = v && v.temperatureEngineDrive;
                 send.update({ oil: isNum(o) && o !== 255 ? o - 48 : null, coolant: isNum(c) && c !== 255 ? c - 48 : null });
             },
-        }, log, { pollMs: 10000 }).then((s) => log.info('pull guard: engine speed ' + (s.error ? 'not available: ' + s.error : 'subscribed')));
+        }, log, { pollMs: 10000 }).then((s) => log.info('pull monitoring: engine speed ' + (s.error ? 'not available: ' + s.error : 'subscribed')));
 
         /* ---------- Send Check (sendcheck.js): READY or WAIT for a hard pull, and why ---------- */
         const send = new SC.SendCheck();
@@ -332,7 +332,7 @@ mgu.run({
             if (!shown || panic || busy) return;
             busy = true;
             try {
-                // (during a pull the link is Pull Guard's)
+                // (during a pull the link is reserved for recording)
                 if (!demo() && !guard.active) {
                     const active = session;
                     await active.poll();
@@ -389,7 +389,7 @@ mgu.run({
             if (manual()) return { value: num('manualE', 10), source: 'MANUAL', at: Date.now(), manual: true };
             return current();
         }
-        const fromText = (r) => (r.demo ? 'sample data (no diagnostic link)' : r.manual ? 'Manual entry' : 'Source · ' + byKey(r.source).short);
+        const fromText = (r) => (r.demo ? 'sample data (no diagnostic link)' : r.manual ? 'Set manually' : 'Source · ' + byKey(r.source).short);
         /** Every source that answered says 0 %: with a sensor fitted, the tune keeps its reading to itself (bootmod3
          * does; the DME's own identifiers then stay at 0). */
         const zeroOnly = () => {
@@ -441,7 +441,7 @@ mgu.run({
                 } else if (zeroOnly() && !r.demo) {
                     cv.text('DME reports 0% ethanol. Verify your sensor reading.', 404, 414, 21, t.warn, { align: 'center', font: 'bold' });
                     cv.text('Your tune may require a different data source.', 404, 442, 18, t.dim, { align: 'center' });
-                    G.button(cv, t, 254, 462, 300, 56, 'Manual Entry', setManual, { key: 'to-manual' });
+                    G.button(cv, t, 254, 462, 300, 56, 'Set manually', setManual, { key: 'to-manual' });
                 }
             } else if (isMhd()) {
                 cv.text(mhdStatus(), 404, 236, 32, t.warn, { align: 'center', font: 'bold' });
@@ -453,7 +453,7 @@ mgu.run({
                 cv.text(reason, 404, 220, 32, t.warn, { align: 'center', font: 'bold' });
                 cv.text(session.note || 'Check Source or select a reader in Settings', 404, 275, 18, t.dim, { align: 'center' });
                 cv.text('Settings > Read E% from > MHD ECA or bootmod3', 404, 311, 19, t.dim, { align: 'center' });
-                G.button(cv, t, 254, 350, 300, 56, 'Manual Entry', setManual, { key: 'to-manual' });
+                G.button(cv, t, 254, 350, 300, 56, 'Set manually', setManual, { key: 'to-manual' });
             }
 
             // right: against the target, the tank, the last 24 hours
@@ -511,12 +511,12 @@ mgu.run({
             const src = tankSource();
             const of = ' · Capacity ' + vol(size) + ' ' + u.name + (src === 'learned' ? ' (learned)' : '');
             const stepL = toLitres(u.step, u);
-            row(G.TOP + 50, 'Current Fuel Level', vol(tank.l), u.name, (tank.demo ? 'sample data' : tank.live ? 'Vehicle reading' : 'Manual entry · Vehicle data unavailable') + of,
+            row(G.TOP + 50, 'Current Fuel Level', vol(tank.l), u.name, (tank.demo ? 'sample data' : tank.live ? 'Vehicle reading' : 'Set manually · Vehicle data unavailable') + of,
                 tank.live ? null : () => { handL = Math.max(0, tank.l - stepL); return render(); },
                 tank.live ? null : () => { handL = Math.min(size, tank.l + stepL); return render(); }, 'fill-l');
             const byHand = r && r.manual;
             if (!r) cv.text('Waiting for an ethanol reading', 44, G.TOP + 176, 24, t.warn);
-            else row(G.TOP + 140, 'Current Ethanol %', Math.round(nowE), '%', r && !r.manual ? (r.demo ? 'sample data' : 'Sensor · ' + byKey(r.source).short) : 'Manual entry' + (r ? '' : ' (no reading)'),
+            else row(G.TOP + 140, 'Current Ethanol %', Math.round(nowE), '%', r && !r.manual ? (r.demo ? 'sample data' : 'Sensor · ' + byKey(r.source).short) : 'Set manually' + (r ? '' : ' (no reading)'),
                 byHand ? step('manualE', -1, 0, 100, 10) : null, byHand ? step('manualE', 1, 0, 100, 10) : null, 'fill-e');
             row(G.TOP + 230, 'Target Ethanol %', target, '%', 'Desired ethanol content after refueling', step('target', -5, 0, 100, 40), step('target', 5, 0, 100, 40), 'fill-target');
             row(G.TOP + 320, 'Station E85 Content', e85, '%', 'Ethanol content may vary by station and season.', step('e85Share', -5, 50, 85, 85), step('e85Share', 5, 50, 85, 85), 'fill-e85');
@@ -596,7 +596,7 @@ mgu.run({
             const using = sample ? byKey(sample.source).label : 'none yet';
             const setting = sourceSet(), setText = setting === 'auto' ? 'Auto' : setting === 'RAM' ? 'bootmod3' :
                 setting === 'manual' ? 'Manual (' + Math.round(num('manualE', 10)) + '%)' : byKey(setting).label;
-            cv.text('Active Source: ' + (manual() ? 'Manual Entry' : using) + '  ·  Mode: ' + setText, 48, G.TOP + 108, 20, t.dim);
+            cv.text('Active Source: ' + (manual() ? 'Manual' : using) + '  ·  Mode: ' + setText, 48, G.TOP + 108, 20, t.dim);
             G.button(cv, t, 1300, G.TOP + 52, 252, 56, 'Rescan', () => { checkAgain(); return render(); }, { key: 'probe' });
 
             if (session.route === 'detect' || session.route === 'identifyBM3') {
@@ -714,7 +714,7 @@ mgu.run({
         }
 
 
-        /* ---------- Pulls (Pull Guard) ---------- */
+        /* ---------- Pulls (Automatic Pull Monitoring) ---------- */
         // the demo's pulls: made-up readings through the same verdict (one clean, one with the rail pressure falling short)
         function demoPulls() {
             const now = Date.now(), mk = (ago, e, rail) => {
@@ -738,11 +738,11 @@ mgu.run({
                 cv.text((guard.pull ? guard.pull.frames.length : 0) + ' samples recorded', 48, G.TOP + 220, 24, t.dim);
             } else if (!last) {
                 cv.text('No Pulls Recorded', 48, G.TOP + 130, 40, t.text, { font: 'bold' });
-                ['Pull Guard records full-load events while Flex Fuel is open.',
-                    'It monitors ignition timing, knock correction, fuel pressure,',
-                    'boost, lambda and temperature.',
+                ['Flex Fuel records and analyzes full-load acceleration',
+                    'only while visible. It monitors ignition timing, knock correction,',
+                    'fuel pressure, boost, lambda and temperature.',
                     'For closed-course use only. Review results when stationary.',
-                    settings.get('pullGuard') === false ? 'Pull Guard is off (Settings).' : link.available ? '' : 'Waiting for the diagnostic link.']
+                    settings.get('pullGuard') === false ? 'Automatic Pull Monitoring is off in Settings.' : link.available ? '' : 'Waiting for the diagnostic link.']
                     .forEach((l, i) => cv.text(l, 48, G.TOP + 180 + i * 32, 21, i === 4 ? t.warn : t.dim, { literal: true }));
             } else {
                 cv.text(LEVEL[last.level] || last.level, 48, G.TOP + 168, last.level === 'unknown' ? 60 : 104, col(last.level), { font: 'bold' });
@@ -891,7 +891,7 @@ mgu.run({
                         { key: 'st-use-' + s.key, primary: num('e85Share', 85) === v });
                 }
             });
-            cv.text('Timing: the DME\'s ignition angle in Pull Guard\'s pulls on that fuel, against your other pulls at a similar E%.', 808, Q.y + Q.h - 20, 16, t.dim, { literal: true });
+            cv.text('Timing compares ignition angles on this fuel with other pulls at similar ethanol levels.', 808, Q.y + Q.h - 20, 16, t.dim, { literal: true });
         }
 
 

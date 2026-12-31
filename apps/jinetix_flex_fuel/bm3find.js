@@ -7,12 +7,12 @@
  *
  *   1. identify(): bootmod3's marker (bm3_blocks.MARKER, 255 bytes) -> its build (ROM token) -> the block's base
  *   2. scan(gaugeE): the block read (BLOCK_SIZE bytes), every place and way of storing (ethanol.js TYPES) that reads
- *      within TOLERANCE of what the flex gauge shows (gaugeE, the value set by hand) is a candidate. The first scan
+ *      within TOLERANCE of what the flex gauge shows (gaugeE, the value set manually) is a candidate. The first scan
  *      lists them; each later one keeps only those that match its own gauge value
  *   3. a single candidate left, after gauge values TO_CONFIRM % apart (a fill-up in between), is the place:
  *      found = { address, type }, kept in the file; Flex Fuel then reads that address alone (ethanol.js RAM source)
  *
- * A scan must only use a gauge value that is true now: the app scans shortly after the value set by hand changes
+ * A scan must only use a gauge value that is true now: the app scans shortly after the value set manually changes
  * (the driver just read the gauge), never on an old one, or the right place would be thrown out after a fill-up.
  *
  *   watch()  between looks: the candidates read again; within WATCH_MS of the last look (the same drive: no fill-up
@@ -23,7 +23,7 @@
  *            AUTO_MOVES times, every value within DRIFT of the gauge value) is taken (found.auto): sensors wobble,
  *            settings don't. Two or more live: it waits (a fill-up's value decides).
  *
- *   lookAgain(set)  the place set by hand in bm3_ram.js (its address) reads wrong, e.g. after a bootmod3 update: start
+ *   lookAgain(set)  the place set manually in bm3_ram.js (its address) reads wrong, e.g. after a bootmod3 update: start
  *            from nothing, the build read anew. Kept: from then on place(set) is the one found here, null until then
  *   place(set)  which place to read: 'set' (the one in bm3_ram.js), { address, type } (found here) or null (none yet)
  *
@@ -233,7 +233,7 @@ class Bm3Finder {
         return this.s.found;
     }
 
-    /** Start again (another bootmod3 build, or a wrong value set by hand). */
+    /** Start again (another bootmod3 build, or a wrong value set manually). */
     forget() { this.s = { rom: null, base: null, candidates: null, lo: null, hi: null, scans: 0, found: null, at: 0, e: null }; this.sample = []; this.live = {}; this.why = null; this.save(); }
 
     /** Instead of the address set in bm3_ram.js: look for the place, from nothing. */

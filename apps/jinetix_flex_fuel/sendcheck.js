@@ -3,7 +3,7 @@
 /**
  * sendcheck.js - Send Check: is the engine ready for a hard pull right now? One status and the primary
  * reason holding it back, from what the car and this app already know. It never asks for a pull: it only says
- * whether the engine is ready (track, drag strip), and learns from Pull Guard's verdicts which of its checks
+ * whether the engine is ready (track, drag strip), and learns from recorded pull results which of its checks
  * came before bad pulls on this car.
  *
  * The checks (gates), each ok / watch / wait / unknown:
@@ -13,7 +13,7 @@
  *            and E% is read
  *   intake   intake air (the DME's, 580F) not heat-soaked: more than IAT_WATCH / IAT_WAIT °C over the
  *            outside air, or IAT_MAX °C or more
- *   pull     the last pull's verdict (Pull Guard), within LAST_PULL_MS: STOP waits, WATCH watches
+ *   pull     the last pull's verdict (Automatic Pull Monitoring), within LAST_PULL_MS: STOP waits, WATCH watches
  *   tyres    each tyre's pressure against the car's own target (TPMS): under 95 % watch, under 90 % wait
  *   target   E% within TARGET_E of the target set on the Refuel page (watch only: the tune adapts)
  * READY: no gate waits (and the oil is known). WAIT: the first gate that waits, in the order above.

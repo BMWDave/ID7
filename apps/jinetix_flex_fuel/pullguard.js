@@ -1,7 +1,7 @@
 'use strict';
 // SPDX-License-Identifier: MIT
 /**
- * pullguard.js - Pull Guard: a tune safety verdict after every full-throttle pull. While a pull runs the engine unit
+ * pullguard.js - Automatic Pull Monitoring: a diagnostic summary after every full-throttle pull. While a pull runs the engine unit
  * is read as fast as the read-only link allows, eight identifiers a request; when it ends, the pull gets OK, WATCH
  * or STOP and the reasons.
  *
@@ -263,7 +263,7 @@ class PullGuard {
         this.highSince = null;
         this.pull = { start, frames: [], lowSince: null, round: 0, rpm0: this.rpm, ctx, peakNm: this.torque };
         this.active = true;
-        if (this.log) this.log.info('pull guard: pull at ' + Math.round(this.rpm) + ' rpm, ' + Math.round(this.torque) + ' Nm (starts at ' + Math.round(this.startAt()) + ')');
+        if (this.log) this.log.info('pull monitoring: pull at ' + Math.round(this.rpm) + ' rpm, ' + Math.round(this.torque) + ' Nm (starts at ' + Math.round(this.startAt()) + ')');
         try { if (this.onBegin) this.onBegin(); } catch (e) { /* the app's */ }
         this.loop();
     }
@@ -287,7 +287,7 @@ class PullGuard {
         const p = this.pull;
         this.pull = null; this.active = false;
         const ms = t - p.start;
-        if (ms < MIN_MS) { if (this.log) this.log.info('pull guard: too short (' + ms + ' ms), not kept'); this.saveFull(); return null; }
+        if (ms < MIN_MS) { if (this.log) this.log.info('pull monitoring: too short (' + ms + ' ms), not kept'); this.saveFull(); return null; }
         const v = evaluate(p.frames);
         const rpms = p.frames.map((f) => f.rpm).filter(isNum);
         const rec = {
@@ -303,7 +303,7 @@ class PullGuard {
         this.last = rec;
         this.fullDirty = false;
         this.save();
-        if (this.log) this.log.info('pull guard: ' + rec.level.toUpperCase() + ' ' + rec.rpm0 + '-' + rec.rpm1 + ' rpm, ' + rec.n + ' readings' + (rec.reasons[0] ? ': ' + rec.reasons.map((x) => x.text).join('; ') : ''));
+        if (this.log) this.log.info('pull monitoring: ' + rec.level.toUpperCase() + ' ' + rec.rpm0 + '-' + rec.rpm1 + ' rpm, ' + rec.n + ' readings' + (rec.reasons[0] ? ': ' + rec.reasons.map((x) => x.text).join('; ') : ''));
         return rec;
     }
 

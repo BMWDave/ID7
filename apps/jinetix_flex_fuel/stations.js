@@ -21,13 +21,13 @@
  * tells two of the same brand apart: the next free one for a new place); without a fix (no GPS, a garage) the
  * last station picked is offered first and the driver can change it.
  *
- * Timing: Pull Guard's pulls (pullguard.js; each keeps its mean ignition angle above 2500 rpm, ign, and its E%)
+ * Timing: recorded pulls (pullguard.js; each keeps its mean ignition angle above 2500 rpm, ign, and its E%)
  * between this fill and the next belong to this fill's fuel. Against the pulls of other fills at a similar E%
  * (within TIMING_E), a station's fuel that makes the DME pull timing shows as fewer degrees.
  *
  *   const s = new StationLog(file, { fs, log, now }).load()
  *   s.fill({ at, from, to, pos })    tank.js saw a fill-up (litres held before and after; pos: { lat, lon } or none)
- *   s.reading(e, at)                 a sensor reading of E% (not one set by hand, not the demo)
+ *   s.reading(e, at)                 a sensor reading of E% (not one set manually, not the demo)
  *   s.drive(ms)                      the car drove this long (counted once a fill waits for its reading)
  *   s.set(id, { brand, n, kind })    what the driver picked for a fill
  *   s.pending()                      the newest fill, or null

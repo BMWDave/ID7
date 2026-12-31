@@ -19,7 +19,7 @@ On **Source**, CAN is the sensor reading used for the gauge and calculator. Acti
 
 ### bootmod3 compatibility
 
-A detected build needs a calibrated ethanol channel. Open **Source → Calibrate Reading** while parked. Use **Recalibrate** to replace an existing channel. If no reader works, select **Manual Entry** and enter a reading from an independent gauge.
+A detected build needs a calibrated ethanol channel. Open **Source → Calibrate Reading** while parked. Use **Recalibrate** to replace an existing channel. If no reader works, select **Set manually** and enter a reading from an independent gauge.
 
 ## App pages
 
@@ -30,7 +30,7 @@ A detected build needs a calibrated ethanol channel. Open **Source → Calibrate
   set with +/- when the car doesn't send it) and your tank size, and accounts for the ethanol in your
   station's E85 (often 70-85 %) and in the pump fuel (E10). Also what E85 only or pump fuel only would
   give. **US gallons by default**. Choose litres, US gallons or UK (Imperial) gallons under *Volume unit*. Gallon presets also show litres. The calculator keeps volumes in litres between unit changes, including the selected fill amount.
-- **Tank size: Auto or set by hand** (setting *Fuel tank size*). The car doesn't report its tank's
+- **Tank size: Auto or set manually** (setting *Fuel tank size*). The car doesn't report its tank's
   size, so *Auto* learns it from the fuel level the car reports: after a fill-up (the level held 20 s,
   8 l or more above the level before), the tank holds at least that much. Fill up to full once with
   the ignition on and the app running (open it after filling up). A partial fill-up gives a size too
@@ -48,14 +48,14 @@ A detected build needs a calibrated ethanol channel. Open **Source → Calibrate
 - **Source** shows the selected reader, connection status and diagnostic replies.
   With a recognized bootmod3 build, this page also offers reading calibration.
 - **Readiness** shows READY, CAUTION, WAIT or NO DATA and explains the highest-priority issue.
-- **Pulls (Pull Guard):** a verdict after every full-throttle pull, **OK**, **WATCH** or **STOP**, with the
+- **Pulls (Automatic Pull Monitoring):** a verdict after every full-throttle pull, **OK**, **WATCH** or **STOP**, with the
   reasons, tagged with the E% of the fuel in the tank. See below.
 - **Stations** estimates ethanol content from before-and-after readings and compares ignition timing across recorded pulls.
 
-**Pull Guard.** With the Flex Fuel screen open, a pull starts when the engine makes full-load torque above
+**Automatic Pull Monitoring.** With the Flex Fuel screen open, a pull starts when the engine makes full-load torque above
 2000 rpm and ends when it lets off. Both come from the car's own engine torque and engine speed broadcasts
 (FES `statusActualValueTorque2`, as Redline and Warm-Up read it); nothing is asked for that. The pedal broadcast
-isn't used: its scaling is unknown (Live Data's guess reads 60-96 % at a light touch, which made Pull Guard start
+isn't used: its scaling is unknown (Live Data's guess reads 60-96 % at a light touch, which made recording start
 and stop "pulls" at part throttle). The app learns the car's full-load torque at each engine speed (500 rpm
 bands) from the torque it sends. A pull starts at 85 % of that (and at least 250 Nm), held 0.25 s; it ends when
 torque stays under 60 % of the pull's own highest, or the revs under 1500, for 0.8 s, long enough to ride
@@ -79,7 +79,7 @@ uses the 2nd or 3rd worst value.
 The page shows the last verdict big. The boost and lambda charts against target, and the earlier pulls,
 show only when the car stands (the verdict alone while driving). There is no OK without knock retard,
 lambda and rail pressure: when the engine unit doesn't send one of them, the pull shows NO VERDICT and which. The last 50 pulls are kept on the head
-unit. Nothing is read while the screen is hidden, in Stop all or in the demo; setting *Pull Guard* turns
+unit. Nothing is read while the screen is hidden, in Stop all or in the demo; setting *Automatic Pull Monitoring* turns
 it off. The identifiers and scalings are the DME8FF ones Live Data uses (`4205`, `4AB0`, `5889`, `5816`,
 `58EF`, `5837`, `554C`, `4A49`-`4A4F`, `58F3`, `580F`, `59D4`); they and the limits are **not checked on
 a car yet**, and a tune can change what's normal. This is a warning light, not a datalog.
@@ -96,11 +96,11 @@ a car yet**, and a tune can change what's normal. This is a warning light, not a
 | Tire pressure | CAUTION below 95% of target, WAIT below 90% |
 | Ethanol target | CAUTION more than five percentage points from target |
 
-Each pull Pull Guard records keeps the checks as they were when it began, and from 5 such pulls on
+Each recorded pull includes its initial readiness checks. After five pulls,
 *Historical Analysis* lists, for each check, how often pulls made while it failed went WATCH or STOP, against
 the others: which checks matter on this car. While driving only the word and its reason show; the checks
 and the lessons when the car stops. The intake air is one more short read of the DME with each E% reading,
-while the screen shows (Pull Guard's setting turns it off too); the tyre pressures are read only then.
+while the screen shows (disabling Automatic Pull Monitoring also disables this reading); the tyre pressures are read only then.
 
 **Station Truth.** E85 at the pump can be anything from about E51 to E83, and the label rarely says. The car
 can measure it: at a fill-up (the tank learner sees the fuel level rise 8 l or more) the tank held F litres
@@ -122,7 +122,7 @@ with a range from the fuel gauge (±2 l each side) and the sensor (±2 %). How t
    readings that agree within 1.5 % for 90 s, the result shows, e.g. **E64 ± 4 %, the E85 you added**.
 
 *Your stations* lists each one with its fills averaged (weighted by how sure each was), the range seen,
-and **timing**: Pull Guard's pulls on that station's fuel (between that fill-up and the next) against your
+and **timing**: recorded pulls on that station's fuel (between that fill-up and the next) against your
 other pulls at a similar E% (within 8 %), as the DME's mean ignition angle above 2500 rpm, with the mean
 knock retard. *Use* sets *Ethanol in the station's E85* (Refuel page) to what that station really sold.
 The list also says how far each station is from where the car is now (*here* within 150 m). A mixed fill
@@ -196,7 +196,7 @@ shipped, since it belongs to one bootmod3 build. On the 2022 G20 (R4C9L8S02) it 
 `0x0ED`, byte 0 = %) to the DME. The head unit isn't on that bus: it gets only the signals BMW's gateway
 passes on, and apps have no raw CAN access.
 
-If you have an independent gauge, select **Manual Entry** and enter its reading. Update it after each fill-up once the fuel has mixed. Manual mode uses that value for the planner and history.
+If you have an independent gauge, select **Set manually** and enter its reading. Update it after each fill-up once the fuel has mixed. Manual mode uses that value for the planner and history.
 
 **Standard and BM3 modes.** Requests go through the kit's `readonly-diag.js`, which refuses anything
 but reading requests before they leave the head unit: no writes, no sessions, and memory reads (UDS `23`)
@@ -207,7 +207,7 @@ app is open.
 
 **Experimental:** finding E% in bootmod3's memory has been tried on one car (2022 G20, MG1CS201, bootmod3
 build R4C9L8S02): the DME answered the memory reads, the build's block was found, and E% is at the block +
-`0x096` (`0x60038096`, 1 byte, whole %); the owner reports it held through fill-ups. Other builds are untested. The standard sources (`550D`, PID 52), *Manual Entry* and the
+`0x096` (`0x60038096`, 1 byte, whole %); the owner reports it held through fill-ups. Other builds are untested. The standard sources (`550D`, PID 52), *Set manually* and the
 fill-up planner don't depend on it.
 
 **Licence:** MIT (`LICENSE`, Copyright (c) 2026 StepwiseCord804). Also maintained in

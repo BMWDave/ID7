@@ -2,7 +2,7 @@
   "id": "jinetix_flex_fuel",
   "title": "Flex Fuel",
   "description": "The ethanol content of your fuel (E%) live from the engine unit (MHD, bootmod3 or any flex fuel kit that feeds the DME), how much E85 and pump fuel to fill for a target blend (litres, US or UK gallons), and its history. Auto checks MHD ECA (5D55, temporary identifiers), bootmod3 and standard sources.",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "vendor": "Jinetix",
   "loggingId": "BD01",
   "iconGlyph": "jinetix-flex-fuel",
@@ -30,11 +30,11 @@
       "rawPositionData": "rs"
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
-      "_optional": "Pull Guard's start and end of a pull (the engine's torque)",
+      "_optional": "Engine torque for automatic pull detection",
       "statusActualValueTorque2": "rs"
     },
     "de.bmw.infotainment.vehicle.CDS": {
-      "_optional": "Pull Guard's engine speed",
+      "_optional": "Engine speed for automatic pull monitoring",
       "statusEngineSpeed2": "rs",
       "statusEngineTemperature": "rs"
     },
@@ -43,7 +43,7 @@
       "statusCarSpeed2": "rs"
     },
     "de.bmw.infotainment.KombiIF": {
-      "_optional": "the fuel in the tank for the fill-up planner (set by hand without it)",
+      "_optional": "the fuel in the tank for the fill-up planner (set manually without it)",
       "statusRangeTankStatus": "rs"
     }
   },
@@ -62,7 +62,7 @@
   "settings": [
     {"key": "source", "label": "Read E% from", "type": "choice", "default": "auto",
      "options": [["auto", "Auto (MHD, bootmod3, standard)"], ["MHD", "MHD ECA (CAN, 5D55)"], ["550D", "DME identifier 550D"], ["OBD52", "OBD-II PID 52"],
-       ["RAM", "bootmod3"], ["manual", "Manual Entry"]]},
+       ["RAM", "bootmod3"], ["manual", "Set manually"]]},
     {"key": "interval", "label": "Read every", "type": "number", "unit": "s", "default": 5, "markDefault": true,
      "steps": [2, 5, 10, 30]},
     {"key": "target", "label": "Target ethanol", "type": "number", "unit": "%", "default": 40,
@@ -70,7 +70,7 @@
     {"key": "volumeUnit", "label": "Volume unit", "type": "choice", "default": "gal",
      "options": [["gal", "US gallons"], ["l", "Litres (L)"], ["uk", "UK gallons (Imperial)"]]},
     {"key": "tankMode", "label": "Fuel tank size", "type": "choice", "default": "auto",
-     "options": [["auto", "Auto (learned after refueling)"], ["manual", "Manual Entry"]]},
+     "options": [["auto", "Auto (learned after refueling)"], ["manual", "Set manually"]]},
     {"key": "tankSize", "label": "Tank capacity (until learned in Auto)", "type": "number", "unit": "L", "default": 60,
      "unitBy": "volumeUnit", "units": {
        "gal": {"unit": "US gal", "mul": 0.2641720523581484, "decimals": 1, "showBase": true},
@@ -93,7 +93,7 @@
      "labels": {"0": "0 % (E0)", "5": "5 % (E5)", "10": "10 % (E10)"}, "steps": [0, 5, 10]},
     {"key": "manualE", "label": "Flex gauge reading", "type": "number", "unit": "%", "default": 10, "when": {"source": ["manual"]},
      "steps": [0, 5, 8, 9, 10, 11, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85]},
-    {"key": "pullGuard", "label": "Pull Guard (read the engine unit through full-throttle pulls, Pulls page)", "type": "bool", "default": true},
+    {"key": "pullGuard", "label": "Automatic Pull Monitoring", "type": "bool", "default": true},
     {"key": "historyDays", "label": "History shows", "type": "number", "unit": "days", "default": 30,
      "steps": [1, 7, 30, 90, 365]},
     {"key": "theme", "label": "Colour theme", "type": "choice", "default": "m_tricolour",
