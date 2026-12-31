@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), app = 'jinetix_cluster_plus';
-const names = {mode:'Drive mode', ethanol:'Ethanol', active:'MHD Active', map:'Map slot', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap'};
+const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap'};
 const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
@@ -15,16 +15,15 @@ function defaults() {
     const item = (sample,x,y,size,visible=true) => ({sample,align:'center',x:Math.round(x*1920/1632),y,size,weight:600,color:'#f4f7fb',visible});
     if(profile==='codedM') return {
         mode:{...item('SPORT+',0,390,24),x:279,align:'left'},
-        ethanol:{...item('E40 (38)',0,683,20),x:50}, active:item('ACTIVE E38',467,497,24,false),
-        map:item('MAP 2',467,536,24,false),
-        coolant:{...item('C: 196°F',0,696,16),x:1839}, oil:{...item('O: 214°F',0,677,16),x:1781,align:'left'},
-        boost:{...item('14.2 PSI',0,318,20),x:279,align:'left'},
-        flap:{...item('OPEN',0,243,26),x:279,align:'left'}
+        ethanol:{...item('E40 (38)',0,678,20),x:67,align:'left'},
+        coolant:{...item('C: 196°F',0,686,17),x:1834,align:'left'},
+        oil:{...item('O: 214°F',0,686,17),x:1757,align:'left'},
+        boost:{...item('14.2 PSI',0,254,20),x:396,align:'left'},
+        flap:{...item('OPEN',0,440,26),x:285,align:'left'}
     };
     return {
         mode:item('SPORT+',816,603,36),
-        ethanol:item('E40 (38)',346,562,39), active:item('ACTIVE E38',346,607,23,false),
-        map:item('MAP 2',492,606,24,false),
+        ethanol:item('E40 (38)',346,562,39),
         coolant:item('C: 196°F',1255,563,26), oil:item('O: 214°F',1255,606,26),
         boost:item('14.2 PSI',816,215,20,false),flap:{...item('OPEN',0,243,26,false),x:279,align:'left'}
     };
@@ -140,9 +139,63 @@ function controls(){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',map:'Map slot shows the selected MHD multi-map slot on supported 5D55 tunes. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
+// Apply adjustments in panel coordinates, outside the original reference crop.
+const photoKeys={}, initial={Width:100,Height:100,X:0,Y:0,Angle:0};
+let calibration,photoKey;
+const adjusting=()=>!$('calibration').hidden;
+function editPhoto(on){
+    $('calibration').hidden=!on;
+    $('alignPhoto').setAttribute('aria-expanded',String(on));
+    $('alignPhoto').classList.toggle('active',on);
+    stage.classList.toggle('adjusting',on);
+    if(on)stage.focus({preventScroll:true});
+}
+function applyPhoto(persist=true,typing=null){
+    const {X,Y,Width,Height,Angle}=calibration;
+    $('photoTransform').setAttribute('transform',
+        'translate('+(960+X)+' '+(360+Y)+') rotate('+Angle+') scale('+Width/100+' '+Height/100+') translate(-960 -360)');
+    for(const k in initial){
+        const field=$('photo'+k);
+        if(field!==typing)field.value=calibration[k];
+    }
+    $('widthSlider').value=Width;$('heightSlider').value=Height;
+    if(persist)try{localStorage.setItem(photoKey,JSON.stringify(calibration));}
+    catch{$('msg').textContent='Photo adjustments could not be saved';}
+}
+function setOffset(x,y){
+    calibration.X=Math.max(-3840,Math.min(3840,Math.round(x)));
+    calibration.Y=Math.max(-1440,Math.min(1440,Math.round(y)));
+    applyPhoto();
+}
+function loadCalibration(reference){
+    editPhoto(false);
+    $('alignPhoto').hidden=!reference&&!photos[profile];
+    photoKey=app+'.photo.'+profile+'.'+(reference?'reference':photoKeys[profile]);
+    calibration={...initial};
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(photoKey));}catch{}
+    for(const k in initial){
+        const input=$('photo'+k),v=saved&&saved[k];
+        if(Number.isFinite(v)&&v>=+input.min&&v<=+input.max)calibration[k]=v;
+    }
+    applyPhoto(false);
+}
+for(const k in initial){
+    const input=$('photo'+k);
+    input.oninput=()=>{
+        if(!input.value||!input.validity.valid)return;
+        calibration[k]=input.valueAsNumber;applyPhoto(true,input);
+    };
+    input.onchange=()=>applyPhoto(false);
+    const slider=$(k.toLowerCase()+'Slider');
+    if(slider)slider.oninput=()=>{calibration[k]=slider.valueAsNumber;applyPhoto();};
+}
+$('alignPhoto').onclick=()=>editPhoto(!adjusting());
+$('donePhoto').onclick=()=>editPhoto(false);
+$('resetPhoto').onclick=()=>{calibration={...initial};applyPhoto();};
 function switchProfile(){
     profile=$('profile').value;
     histories[profile]=histories[profile]||[];
@@ -160,6 +213,7 @@ function switchProfile(){
     for(const [key,value] of Object.entries(reference?
         {x:-121,y:-259,width:1889,height:1416,transform:'rotate(1 816 360)'}:
         {x:0,y:0,width:1632,height:720,transform:''})) $('back').setAttribute(key,value);
+    loadCalibration(reference);
     $('clear').hidden=!photos[profile];
     dialArt();controls();
 }
@@ -186,6 +240,11 @@ function move(x,y){
 }
 const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.getScreenCTM().inverse());
 stage.onpointerdown=e=>{
+    if(adjusting()&&!drag){
+        const p=point(e);
+        drag={photo:true,id:e.pointerId,dx:calibration.X-p.x,dy:calibration.Y-p.y};
+        stage.focus({preventScroll:true});stage.setPointerCapture(e.pointerId);return;
+    }
     const g=e.target.closest('[data-id]');if(!g||$('preview').checked||drag)return;
     stage.focus();selected=g.dataset.id;
     const p=point(e),w=layout[selected];
@@ -193,12 +252,19 @@ stage.onpointerdown=e=>{
 };
 stage.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
+    if(drag.photo){const p=point(e);setOffset(p.x+drag.dx,p.y+drag.dy);return;}
     if(!drag.moved){remember();drag.moved=true;}
     const p=point(e);move(p.x+drag.dx,p.y+drag.dy);
 };
 stage.onlostpointercapture=()=>{if(drag&&drag.moved)save();drag=null;};
 stage.onkeydown=e=>{
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(adjusting()){
+        if(e.key==='Escape')editPhoto(false);
+        if(!d)return;
+        e.preventDefault();const step=e.shiftKey?10:1;
+        setOffset(calibration.X+d[0]*step,calibration.Y+d[1]*step);return;
+    }
     if(!d||$('preview').checked)return;
     e.preventDefault();remember();const w=layout[selected],n=e.shiftKey?10:1;move(w.x+d[0]*n,w.y+d[1]*n);save();
 };
@@ -208,7 +274,7 @@ $('guides').onchange=$('preview').onchange=render;
 $('photo').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
     e.target.value='';const key=profile,url=URL.createObjectURL(f), img=new Image();img.src=url;
-    try{await img.decode();URL.revokeObjectURL(photos[key]);photos[key]=url;if(profile===key)switchProfile();}
+    try{await img.decode();URL.revokeObjectURL(photos[key]);photos[key]=url;photoKeys[key]=[f.size,f.lastModified,img.naturalWidth,img.naturalHeight].join('-');if(profile===key)switchProfile();}
     catch{URL.revokeObjectURL(url);$('msg').textContent='Cannot read photo. Try PNG or JPEG.';}
 };
 $('clear').onclick=()=>{URL.revokeObjectURL(photos[profile]);delete photos[profile];switchProfile();};

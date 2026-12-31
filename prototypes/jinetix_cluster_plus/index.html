@@ -9,20 +9,36 @@
 @font-face{font-family:Barlow;font-weight:700;src:url("fonts/Barlow-Bold.ttf") format("truetype");font-display:swap}
 
 *{box-sizing:border-box}body{background:#0d1015;color:#f2f5fb;font:14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;margin:0}main{max-width:1660px;margin:auto;padding:22px 3vw}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:20px}h1{font-size:23px;letter-spacing:-.6px;margin:0}i{display:inline-block;width:32px;height:21px;transform:skew(-22deg);background:linear-gradient(90deg,#66ccfa 29%,transparent 29% 35%,#396cee 35% 64%,transparent 64% 70%,#ff4059 70%);margin:0 6px}small,label,p{color:#aab6c7;font-size:13px;line-height:1.55}header small{margin-right:auto}button,select,input,.file{background:#1c222c;color:#ecf3fc;border:1px solid #343f50;padding:9px 12px;font:inherit;border-radius:7px;max-width:100%}button,select,.file{cursor:pointer}button:hover,.file:hover{background:#303d50}button.active,#export{background:#a4d9ff;color:#09182b;border-color:#a4d9ff}nav{margin:12px 0}#stage{display:block;width:100%;background:black;border:1px solid #343e4b;border-radius:14px;touch-action:none;user-select:none}svg text{font-family:Barlow,"Arial Narrow","Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}g[data-id]{cursor:grab}g[data-id]:active{cursor:grabbing}#note{margin:10px 0;color:#f7be76}section{background:#141921;border:1px solid #29313c;border-radius:12px;padding:15px;margin-top:12px}#props label{display:grid;gap:3px;flex:1;min-width:80px}input[type=number]{width:100%}input[type=color]{width:100%;height:36px;padding:4px}input{accent-color:#76bfff}#layers{margin-bottom:14px;gap:6px}#layers button{padding:7px 11px}.muted{opacity:.62}#msg{margin-left:auto;color:#90ccff}#photo{max-width:210px}#guide{margin-left:auto}p{margin:9px 0}svg:focus-visible{outline:2px solid #82c9ff}
+#calibration:not([hidden]){display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#141921;border:1px solid #34485e;padding:12px 16px;margin-bottom:10px;border-radius:10px}
+#calibration label{display:flex;gap:7px;align-items:center}
+#calibration input[type=range]{width:112px;padding:0}
+#calibration input[type=number]{width:78px;padding:7px}
+#calibration small{flex-basis:100%}
+#stage.adjusting,#stage.adjusting *{cursor:move}
+#stage.adjusting{border-color:#76bfff}
 </style>
 <main>
 <header><i></i><h1>Cluster Plus</h1><small>JINETIX &nbsp; / &nbsp; LAYOUT STUDIO &nbsp; · &nbsp; SIMULATED DATA</small>
 <label class="file">Import layout<input hidden id="load" type="file" accept=".json"></label><button id="export">Export layout ↓</button></header>
 <nav><select aria-label="Cluster profile" id="profile"><option value="road">M · Road</option><option value="sport">M · Sport</option><option value="performance">M Performance</option></select>
-<label class="file">Load cluster photo<input hidden id="photo" type="file" accept="image/*"></label><button id="clear" hidden>Remove photo</button>
+<label class="file">Load cluster photo<input hidden id="photo" type="file" accept="image/*"></label><button id="alignPhoto" aria-controls="calibration" aria-expanded="false" hidden>Align photo</button><button id="clear" hidden>Remove photo</button>
 <label id="guide"><input id="guides" type="checkbox" checked> Guides</label><label><input type="checkbox" id="preview"> Clean preview</label><button id="car">Car coordinates</button><button id="undo">Undo</button></nav>
-<svg id="stage" tabindex="0" viewBox="0 0 1920 720" aria-label="Simulated cluster. Select a readout and use arrow keys to move it." xmlns="http://www.w3.org/2000/svg">
+<div id="calibration" hidden>
+<label>Width % <input type="range" id="widthSlider" aria-label="Stretch width" min="20" max="400" step="0.1"><input id="photoWidth" type="number" min="20" max="400" step="0.1" aria-label="Photo width percent"></label>
+<label>Height % <input type="range" id="heightSlider" aria-label="Stretch height" min="20" max="400" step="0.1"><input id="photoHeight" type="number" min="20" max="400" step="0.1" aria-label="Photo height percent"></label>
+<label>X <input id="photoX" type="number" min="-3840" max="3840"></label>
+<label>Y <input id="photoY" type="number" min="-1440" max="1440"></label>
+<label>Rotation ° <input id="photoAngle" type="number" min="-180" max="180" step="0.1"></label>
+<button id="resetPhoto">Reset photo</button><button id="donePhoto" class="active">Done</button>
+<small>Drag the photo or use arrow keys to nudge it. Hold Shift for 10 px. Overlays stay fixed. Adjustments save locally.</small>
+</div>
+<svg id="stage"  tabindex="0" viewBox="0 0 1920 720" aria-label="Simulated cluster. Select a readout and use arrow keys to move it." xmlns="http://www.w3.org/2000/svg">
 <defs>
 <linearGradient id="dial" x2="0" y2="1"><stop stop-color="#283443"/><stop offset=".65" stop-color="#0b111a"/><stop offset="1" stop-color="#05080b"/></linearGradient>
 <radialGradient id="sky"><stop stop-color="#172638"/><stop offset="1" stop-color="#030508"/></radialGradient>
 <pattern id="hatch" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20L20 0" stroke="#fcab44" opacity=".23"/></pattern>
 </defs>
-<g transform="scale(1.176470588 1)"><g id="base"></g><image id="back" width="1632" height="720" preserveAspectRatio="xMidYMid meet"/></g>
+<g transform="scale(1.176470588 1)"><g id="base"></g></g><g id="photoTransform"><g transform="scale(1.176470588 1)"><image id="back" width="1632" height="720" preserveAspectRatio="xMidYMid meet"/></g></g>
 <g id="marks" pointer-events="none"><path d="M960 0V720M0 360H1920" stroke="#8ccaff" stroke-dasharray="7 12" opacity=".32"/><rect y="646" width="1920" height="74" fill="url(#hatch)"/><path d="M0 646H1920" stroke="#ffa447" stroke-dasharray="8 7"/><text x="24" y="690" fill="#ffc084" font-size="20">646+ · VERIFY CLEARANCE</text></g>
 <g id="widgets"></g></svg>
 <div class="row"><p id="note" role="status"></p><small id="msg"></small></div>

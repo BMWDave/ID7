@@ -117,7 +117,7 @@ function panel(onState,connect) {
             const preview=!!(e.permit&&e.permit());
             const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color+':'+!!e.p.boostNumber,prev=wanted.get(id);
             if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
-            const img=id===8?flapRaster(e.text,e.p):id===7?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
+            const img=id===6?flapRaster(e.text,e.p):id===5?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
             if(!img){
                 blocked=true;
                 states.set(id,'Outside bounds');
