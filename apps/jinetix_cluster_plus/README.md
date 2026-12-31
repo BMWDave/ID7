@@ -1,6 +1,6 @@
 # Cluster Plus · Experimental
 
-A Jinetix positioning tool for the KOMBI4 panel. Requires a compatible cluster-render service with the panel slot already available. This app does not change slot configuration, ECU coding, or the redline. The vehicle interface is unverified.
+A Jinetix positioning tool for the KOMBI4 panel. Requires Cluster renderer 0.11.10 or later from [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps) with the panel slot already available. This app does not change slot configuration, ECU coding, or the redline. The vehicle interface is unverified.
 
 ## Position a readout
 
