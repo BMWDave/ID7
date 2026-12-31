@@ -716,12 +716,18 @@ def build(app_id, language='en', preview_only=False):
             shutil.copytree(p, os.path.join(src, 'javascript', 'kit', f))
         else:
             shutil.copy(p, os.path.join(src, 'javascript', 'kit', f))
+    # Optional app-specific Barlow atlas, loaded lazily only for cluster output.
+    panel_font = os.path.join(adir, 'panel-font.json')
+    if os.path.isfile(panel_font):
+        shutil.copy(panel_font, os.path.join(src, 'javascript', 'kit', 'fonts', 'barlow.json'))
     if missing:
         # what fit_to_unit took out: the app logs it at each start (kit/runtime/mgu.js)
         json.dump(missing, open(os.path.join(src, 'javascript', 'kit', 'missing-interfaces.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
     if app_id != 'redline':
-        # Barlow is only the gear on Redline's HUD layouts: other apps don't carry its atlas
+        # Retain the Barlow license when an app supplies its own panel atlas.
         for name in ('gear_barlow.json', 'OFL-Barlow.txt'):
+            if name == 'OFL-Barlow.txt' and os.path.isfile(panel_font):
+                continue
             p = os.path.join(src, 'javascript', 'kit', 'fonts', name)
             if os.path.exists(p):
                 os.remove(p)

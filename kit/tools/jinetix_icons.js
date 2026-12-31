@@ -27,4 +27,12 @@ function flexFuel(c) {
         [29, 34], [19, 34], [14, 25], [9, 34], [0, 34], [9, 17]], '#60caff');
 }
 
-module.exports = { 'jinetix-flex-fuel': () => tile(flexFuel) };
+function clusterPlus(c) {
+    c.arc(67, 74, 40, 49, -125, 125, '#f5f9ff', { round:true });
+    c.line(67, 74, 87, 48, 7, '#60caff');
+    c.circle(67, 74, 7, '#f5f9ff');
+    c.fillRect(89, 75, 8, 30, '#60caff');
+    c.fillRect(78, 86, 30, 8, '#60caff');
+}
+
+module.exports = { 'jinetix-cluster-plus': () => tile(clusterPlus), 'jinetix-flex-fuel': () => tile(flexFuel) };

@@ -1,0 +1,60 @@
+'use strict';
+// Run after the preview build. No vehicle, socket or SDK required.
+const assert=require('assert'), fs=require('fs'),path=require('path'),EventEmitter=require('events');
+const stage=path.resolve(__dirname,'../../dist/jinetix_cluster_plus'),js=path.join(stage,'source/javascript');
+const L=require(path.join(js,'layout')),S=require(path.join(js,'service')),P=require(path.join(js,'panel'));
+const dir=fs.mkdtempSync(path.join(require('os').tmpdir(),'cluster-test-'));
+const points=L.defaults();
+assert(fs.existsSync(path.join(js,'kit/fonts/OFL-Barlow.txt')));
+assert(fs.existsSync(path.join(js,'kit/fonts/barlow.json')));
+assert.equal(require(path.join(stage,'source/package.json')).mguAppStartType,'autostart');
+assert.equal(L.driveMode(2),'SPORT PLUS');assert.equal(L.driveMode(255),null);
+assert.equal(L.temperature(148,'F'),'212°F');assert.equal(L.temperature(255,'F'),null);
+const sock=new EventEmitter(),packets=[];
+sock.write=b=>packets.push(b);sock.destroy=()=>sock.emit('close');sock.setTimeout=()=>{};
+const panel=P.panel(()=>{},()=>sock);
+const entry={id:1,text:'SPORT',p:points[0]};
+panel.update([entry]);sock.emit('connect');
+const hello=P.json({ev:'hello'});
+sock.emit('data',hello.slice(0,3));sock.emit('data',hello.slice(3));
+assert.equal(packets[2][4],70);
+panel.update([entry]);assert.equal(packets.length,3);
+L.nudge(entry.p,'x',1);panel.update([entry]);assert.equal(packets.length,4);
+assert.equal(JSON.parse(packets[3].toString('utf8',5)).op,'set');
+assert(panel.update([{id:1,text:'TEST',p:{x:960,y:650,size:30}}]));
+const watchers={},values={autoOverlay:false},calls=[];
+let panic,change;
+const ctx={dataDir:dir,settings:{get:k=>values[k],onChange:f=>{change=f;}},onPanic:f=>{panic=f;},
+    signals:{watch:async (iface,inst,h)=>{Object.assign(watchers,h);return {shutdown:async()=>{}};}},log:console};
+const fake=()=>({update:es=>{calls.push(es);return false;},close:()=>calls.push([])});
+const service=S.create(ctx,fake);
+assert.deepEqual(Object.keys(watchers),[]);
+service.show(true);
+assert(!service.parked());assert(!service.save(points));
+const speed=v=>watchers.statusCarSpeed2({speedVehicleCentreOfGravity:v});
+speed(0);service.preview(1,points[1]);assert(service.previewing);speed(1);assert(!service.previewing);
+speed(0);points[0].enabled=true;points[5].enabled=true;
+assert(service.save(points));assert.deepEqual(L.read(dir),points);
+values.autoOverlay=true;change('autoOverlay');
+service.show(false);
+watchers.statusFESVehicleDynamicSwitchHMI({actualValueModeDrivingExperience:2});
+watchers.statusEngineTemperature({temperatureEngineOilDrive:148});
+assert.deepEqual(calls.pop().map(e=>e.text),['SPORT PLUS','OIL 212°F']);
+panic(true);assert.deepEqual(calls.pop(),[]);
+const startup=S.create(ctx,fake);assert(startup.running);assert(startup.saved[0].enabled);
+panic(true);
+const hu=require('./hu-stub').headUnit(stage,{dataDir:dir,fresh:true,image:async(n,cv)=>{
+    fs.writeFileSync(path.join(stage,'position.png'),Buffer.isBuffer(cv)?cv:cv.png());
+}});
+hu.ctx.signals=ctx.signals;
+hu.ctx.canvas=(w,h)=>Object.assign(hu.display.canvas(w,h),{own:true});
+async function check(){
+    hu.start();await hu.loopFn();speed(0);await hu.loopFn();
+    await hu.handlers.RIGHT();await hu.handlers.SAVE();
+    assert.equal(L.read(dir)[0].x,points[0].x+1);
+    await hu.handlers.LIST();
+    fs.copyFileSync(path.join(stage,'position.png'),path.join(stage,'coordinates.png'));
+    await hu.handlers.LIST();
+    console.log('Cluster Plus positioning, startup, panel frames and movement lock passed');
+}
+check().then(()=>process.exit(0),e=>{console.error(e);process.exit(1);});

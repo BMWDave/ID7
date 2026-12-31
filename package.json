@@ -3,6 +3,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "cluster": "python3 -m http.server 7318 --bind 127.0.0.1 --directory prototypes/jinetix_cluster_plus",
     "emulator": "node kit/tools/emulator/server.js",
     "test:emulator": "node kit/tools/test_emulator.js"
   }

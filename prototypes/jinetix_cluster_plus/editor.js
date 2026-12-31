@@ -1,0 +1,227 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), app = 'jinetix_cluster_plus';
+const names = {mode:'Drive mode', ethanol:'Ethanol', active:'MHD Active', map:'Map slot', coolant:'Coolant', oil:'Oil', boost:'Boost'};
+const fields = ['sample','x','y','size','weight','color','visible'];
+const photos = {}, histories = {};
+let profile, layout, selected = 'mode', drag;
+function defaults() {
+    const item = (sample,x,y,size,visible=true) => ({sample,x:Math.round(x*1920/1632),y,size,weight:600,color:'#f4f7fb',visible});
+    if(profile==='codedM') return {
+        mode:item('SPORT PLUS',839,540,33),
+        ethanol:item('E40',467,451,39), active:item('ACTIVE E40',467,497,24),
+        map:item('MAP 2',467,536,24,false),
+        coolant:item('COOLANT 196°F',1186,451,28), oil:item('OIL 214°F',1186,497,28),
+        boost:item('14.2 PSI',839,364,36,false)
+    };
+    return {
+        mode:item('SPORT PLUS',816,603,36),
+        ethanol:item('E40',346,562,39), active:item('ACTIVE E40',346,607,23),
+        map:item('MAP 2',492,606,24,false),
+        coolant:item('COOLANT 196°F',1255,563,26), oil:item('OIL 214°F',1255,606,26),
+        boost:item('14.2 PSI',816,215,40,false)
+    };
+}
+function validate(data) {
+    if (data.app !== app || data.version !== 1 || data.profile !== profile) throw Error('Choose the matching cluster profile before importing.');
+    const out=defaults();
+    for(const id of Object.keys(out)) {
+        const w=data.widgets[id];
+        if(data.width===1632 && w && Number.isInteger(w.x)) w.x=Math.round(w.x*1920/1632);
+        if(![1632,1920].includes(data.width)||data.height!==720) throw Error('Unexpected canvas size.');
+        if(!w || typeof w.sample!=='string' || !w.sample.trim() || w.sample.length>22 ||
+            typeof w.color!=='string' || !/^#[0-9a-f]{6}$/i.test(w.color) || typeof w.visible!=='boolean' ||
+            ![400,500,600,700].includes(w.weight) || ['x','y','size'].some(k=>!Number.isInteger(w[k]) ||
+            w[k]<Number($(k).min) || w[k]>Number($(k).max))) throw Error('Invalid layout values.');
+        for(const k of fields) out[id][k]=w[k];
+    }
+    return out;
+}
+function snapshot() {
+    return JSON.stringify({app,version:1,profile,fontFamily:"Barlow",width:1920,height:720,widgets:layout},null,2);
+}
+function save() {
+    try { localStorage.setItem(app+profile,snapshot()); $('msg').textContent='Saved locally'; }
+    catch { $('msg').textContent='Storage unavailable · Export to save'; }
+}
+function remember() {
+    const h=histories[profile];
+    h.push(snapshot());
+    if(h.length>60) h.shift();
+}
+function dialArt() {
+    const sport=profile==='sport', perf=profile==='performance';
+    const accent=perf?'#71bdf5':'#f33e31';
+    function label(x,y,text,size,color='#ebf1fb',weight=500) {
+        return '<text x="'+x+'" y="'+y+'" fill="'+color+'" text-anchor="middle" font-size="'+size+'" font-weight="'+weight+'">'+text+'</text>';
+    }
+    let art='<rect width="1632" height="720" fill="url(#sky)"/>';
+    for(const right of [false,true]) {
+        const X=x=>right?1632-x:x;
+        const path=sport?'M520 94H228L93 239V432L189 507H468':'M540 93H345Q279 93 221 151L113 259Q74 298 74 360V419L159 509H462';
+        art+='<g transform="'+(right?'translate(1632 0) scale(-1 1)':'')+'"><path d="'+path+'" fill="url(#dial)" stroke="#9da9b8" stroke-width="4"/><path d="'+path+'" transform="translate(9 8) scale(.98 .965)" stroke="'+accent+'" stroke-width="6" fill="none"/></g>';
+        for(let i=0;i<=40;i++){
+            const a=i/40, x=130+295*Math.pow(a,2.1), y=451-316*Math.sin(a*1.45);
+            const dx=Math.cos(a*1.55),dy=Math.sin(a*1.55),len=i%5?9:23;
+            art+='<path d="M'+X(x)+' '+y+' L'+X(x+dx*len)+' '+(y+dy*len)+'" stroke="'+(i===0?accent:'#bdc9d9')+'" stroke-width="'+(i%5?2:4)+'"/>';
+            if(i%5===0)art+=label(X(x+dx*54),y+dy*54+10,right?i/5:i*4,29);
+        }
+        art+=label(X(355),380,right?'P':'0',107,'#fff',600)+label(X(355),426,right?'1/min × 1000':'mph',22,'#b4becd');
+        art+='<path d="M'+X(65)+' 552v59h'+(right?'-':'')+'165" stroke="#53616f" stroke-width="9" fill="none"/><path d="M'+X(65)+' 552v59h'+(right?'-':'')+'90" stroke="#eef4fe" stroke-width="9" fill="none"/>';
+        art+=label(X(150),579,right?'TEMP':'½',24);
+    }
+    art+='<path d="M638 528L783 307H849L994 528" fill="#17202c" stroke="#55687d" stroke-width="3"/><path d="M816 327V536" stroke="#adbbc8" stroke-dasharray="17 22" stroke-width="3"/>';
+    art+=label(816,102,perf?'M40i':'M',38,'#ecf1fb',700)+label(816,143,sport?'SPORT VIEW':'',18,'#92a7bc');
+    art+=label(550,693,'10:42',26)+label(1082,693,'+72°F',26);
+    $('base').innerHTML=art;
+}
+function render() {
+    const clean=$('preview').checked;
+    $('marks').style.display=clean||!$('guides').checked?'none':'';
+    $('widgets').replaceChildren();
+    const warnings=[],boxes=[];
+    for(const [id,w] of Object.entries(layout)){
+        if(!w.visible)continue;
+        const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
+        const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
+        const t=el('text',{'text-anchor':'middle','dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:w.color});
+        t.textContent=w.sample;
+        g.append(t);$('widgets').append(g);
+        const b=t.getBBox(), left=w.x+b.x, top=w.y+b.y, right=left+b.width, bottom=top+b.height;
+        if(bottom>=646)warnings.push(names[id]+' in lower band');
+        if(left<0||right>1920||top<0||bottom>720)warnings.push(names[id]+' clipped');
+        for(const q of boxes)if(left<q.right&&right>q.left&&top<q.bottom&&bottom>q.top)warnings.push(names[id]+' overlaps '+names[q.id]);
+        boxes.push({id,left,right,top,bottom});
+        g.prepend(el('rect',{x:b.x-6,y:b.y-4,width:b.width+12,height:b.height+8,rx:5,fill:'transparent',stroke:!clean&&id===selected?'#75c8ff':'none','stroke-width':2}));
+    }
+    $('note').textContent=warnings.join(' · ')||'Lower band reserved · Native indicators and warnings require in-car verification.';
+    $('undo').disabled=!histories[profile].length;
+}
+function controls(){
+    for(const k of fields)$(k).value=k==='visible'?Number(layout[selected][k]):layout[selected][k];
+    for(const b of $('layers').children){
+        b.classList.toggle('active',b.dataset.key===selected);
+        b.classList.toggle('muted',!layout[b.dataset.key].visible);
+    }
+    $('details').textContent=({map:'Map slot is a placeholder. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode is independent of the cluster skin. Try COMFORT, SPORT PLUS or ECO PRO.',boost:'Optional boost readout. Sample gauge pressure only.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    render();
+}
+function switchProfile(){
+    profile=$('profile').value;
+    histories[profile]=histories[profile]||[];
+    layout=defaults();$('msg').textContent='';
+    try{const saved=localStorage.getItem(app+profile);if(saved)layout=validate(JSON.parse(saved));}catch{$('msg').textContent='Using defaults';}
+    $('base').style.display=photos[profile]?'none':'';
+    $('back').removeAttribute('href');
+    if(photos[profile])$('back').setAttribute('href',photos[profile]);
+    const reference=profile==='codedM'&&!photos[profile];
+    if(reference){
+        $('base').style.display='none';
+        $('back').setAttribute('href','local/m-road.png');
+    }
+    // Map the full, unmodified photo into a screen-sized viewport. Approximate only.
+    for(const [key,value] of Object.entries(reference?
+        {x:-121,y:-259,width:1889,height:1416,transform:'rotate(1 816 360)'}:
+        {x:0,y:0,width:1632,height:720,transform:''})) $('back').setAttribute(key,value);
+    $('clear').hidden=!photos[profile];
+    dialArt();controls();
+}
+for(const id in names){
+    const b=document.createElement('button');b.textContent=names[id];b.dataset.key=id;
+    b.onclick=()=>{selected=id;controls();stage.focus();};$('layers').append(b);
+}
+for(const k of fields) {
+    const input=$(k);
+    let editing=false;
+    input.oninput=()=>{
+        if(!input.checkValidity()||!input.value.trim())return;
+        if(!editing)remember();
+        editing=true;
+        layout[selected][k]=k==='visible'?input.value==='1':['sample','color'].includes(k)?input.value.trim():Number(input.value);
+        render();save();
+    };
+    input.onblur=input.onchange=()=>{editing=false;controls();};
+}
+function move(x,y){
+    layout[selected].x=Math.round(Math.max(0,Math.min(1920,x)));
+    layout[selected].y=Math.round(Math.max(0,Math.min(720,y)));
+    controls();
+}
+const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.getScreenCTM().inverse());
+stage.onpointerdown=e=>{
+    const g=e.target.closest('[data-id]');if(!g||$('preview').checked||drag)return;
+    stage.focus();selected=g.dataset.id;
+    const p=point(e),w=layout[selected];
+    drag={dx:w.x-p.x,dy:w.y-p.y,id:e.pointerId};stage.setPointerCapture(e.pointerId);controls();
+};
+stage.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    if(!drag.moved){remember();drag.moved=true;}
+    const p=point(e);move(p.x+drag.dx,p.y+drag.dy);
+};
+stage.onlostpointercapture=()=>{if(drag&&drag.moved)save();drag=null;};
+stage.onkeydown=e=>{
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!d||$('preview').checked)return;
+    e.preventDefault();remember();const w=layout[selected],n=e.shiftKey?10:1;move(w.x+d[0]*n,w.y+d[1]*n);save();
+};
+$('undo').onclick=()=>{layout=validate(JSON.parse(histories[profile].pop()));controls();save();};
+$('profile').onchange=switchProfile;
+$('guides').onchange=$('preview').onchange=render;
+$('photo').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    e.target.value='';const key=profile,url=URL.createObjectURL(f), img=new Image();img.src=url;
+    try{await img.decode();URL.revokeObjectURL(photos[key]);photos[key]=url;if(profile===key)switchProfile();}
+    catch{URL.revokeObjectURL(url);$('msg').textContent='Cannot read photo. Try PNG or JPEG.';}
+};
+$('clear').onclick=()=>{URL.revokeObjectURL(photos[profile]);delete photos[profile];switchProfile();};
+$('export').onclick=()=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.download=app+'-'+profile+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('load').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;e.target.value='';
+    try{const data=validate(JSON.parse(await f.text()));remember();layout=data;controls();save();}
+    catch(err){$('msg').textContent='Import failed. '+err.message;}
+};
+switchProfile();
+
+// The photo is local to this checkout. Keep the original three profiles intact.
+const photoProbe=new Image();
+photoProbe.onload=()=>{
+    const option=new Option('M · Photo reference','codedM');
+    $('profile').prepend(option);
+    if(profile==='road'&&!histories.road.length&&!photos.road){
+        $('profile').value='codedM';
+        $('guides').checked=false;
+        selected='mode';
+        switchProfile();
+    }
+};
+photoProbe.src='local/m-road.png';
+
+// Recheck glyph bounds after offline fonts replace the browser fallback.
+document.fonts.addEventListener('loadingdone',render);
+
+$('car').onclick=()=>{
+    const rows=$('rows');
+    rows.replaceChildren();
+    for(const title of ['Readout','Panel X','Panel Y','Size']){
+        const h=document.createElement('strong');h.textContent=title;rows.append(h);
+    }
+    for(const [id,title] of Object.entries(names)){
+        const label=document.createElement('span');label.textContent=title;rows.append(label);
+        for(const k of ['x','y','size']){
+            const input=$(k).cloneNode(false);
+            input.id=id+'-'+k; input.required=true;input.value=layout[id][k];
+            input.setAttribute('aria-label',title+' '+k);
+            rows.append(input);
+        }
+    }
+    $('coords').showModal();
+};
+$('cancel').onclick=()=>$('coords').close();
+$('transfer').onsubmit=e=>{
+    e.preventDefault();remember();
+    for(const id in names)for(const k of ['x','y','size'])layout[id][k]=Number($(id+'-'+k).value);
+    $('coords').close();controls();save();
+};
