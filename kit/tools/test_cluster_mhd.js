@@ -49,6 +49,11 @@ async function run(){
     const start=()=>S.create(ctx,()=>({update(rows){out=rows.map(r=>r.text);},close(){out=[];}}));
     for(const i of [1,2,3])points[i].enabled=true;
     L.save(ctx.dataDir,points);
+    // A failed lazy import must not take down the rest of the overlays.
+    const failed=S.create(ctx,()=>({}),()=>{throw new SyntaxError('test');});
+    assert.equal(failed.diagnostics()[1].signal,'Syntax error');
+    assert.equal(failed.diagnostics()[3].signal,'Syntax error');
+    panic(true);
     const app=start();
     await until(()=>out.includes('MAP 2'));
     assert.deepEqual(out,['E40 (38)','ACTIVE E38','MAP 2']);

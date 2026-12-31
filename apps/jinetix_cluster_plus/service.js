@@ -7,7 +7,7 @@ function create(ctx,makePanel,makeFuel) {
     let screen=false,zeroUntil=0,sample=null,expiry,previewTimer,output;
     let status='Idle',blocked=false;
     const values={},subs={},raw={};
-    let fuel;
+    let fuel, fuelStarted=false;
     function updateFuel(reading,result,status){
         const data=[reading&&reading.value,reading&&reading.active,result.index];
         const labels=[L.ethanol(data[0],data[1]),'ACTIVE E'+data[1],'MAP '+result.slot];
@@ -72,10 +72,23 @@ function create(ctx,makePanel,makeFuel) {
         const live=running&&!panic;
         const ethanol=live&&(saved[1].enabled||saved[2].enabled),map=live&&saved[3].enabled;
         if(ethanol||map){
-            if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
-            fuel.run(ethanol,map);
-        }else if(fuel){
-            fuel.stop();
+            try{
+                if(!fuelStarted)updateFuel(null,{},'Starting MHD');
+                if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
+                fuel.run(ethanol,map);
+                fuelStarted=true;
+            }catch(e){
+                if(fuel)fuel.stop();
+                fuel=null;
+                fuelStarted=false;
+                log.warn('MHD startup: '+String(e));
+                const reason=e.code==='MODULE_NOT_FOUND'?'Missing module':
+                    e.name==='SyntaxError'?'Syntax error':'Startup error';
+                updateFuel(null,{},reason);
+            }
+        }else{
+            if(fuel)fuel.stop();
+            fuelStarted=false;
             for(const i of [1,2,3]){delete subs[i];delete values[i];delete raw[i];}
         }
         watch('speed',screen&&!panic,vehicle+'Vehicle2','statusCarSpeed2',v=>{

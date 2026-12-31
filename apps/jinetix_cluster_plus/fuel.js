@@ -44,7 +44,7 @@ function create(ctx,emit) {
                 else {
                     await reader.poll(!ethanol);
                     status=reader.status();
-                    if(map&&ready()&&reader.poller.mhd&&reader.poller.profile?.family==='5D55')
+                    if(map&&ready()&&reader.poller.mhd&&reader.poller.profile&&reader.poller.profile.family==='5D55')
                         result=await readSlot(read);
                     if(ethanol)fuel=reader.current();
                 }
