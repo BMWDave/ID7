@@ -36,10 +36,22 @@ function nudge(p,key,delta) {
     const low=key==='size'?16:0, high={x:1920,y:720,size:92}[key];
     p[key]=Math.max(low,Math.min(high,p[key]+delta));
 }
+// FES can deliver either an enum name (e.g. COMFORT on the G01) or its numeric ID.
+// Only render recognized modes. Never treat a missing or reserved value as Comfort.
+const modes = {
+    1:'SPORT', 2:'SPORT PLUS', 3:'SPORT INDIVIDUAL', 4:'COMFORT', 5:'COMFORT PLUS',
+    6:'COMFORT INDIVIDUAL', 7:'ECO PRO', 8:'ECO PRO', 9:'ECO PRO', 10:'ADAPTIVE',
+    SPORT:'SPORT', SPORTSTANDARD:'SPORT', SPORTDYNAMIC:'SPORT',
+    SPORTEXPERT:'SPORT PLUS', SPORTPLUS:'SPORT PLUS', SPORTINDIVIDUAL:'SPORT INDIVIDUAL',
+    COMFORT:'COMFORT', COMFORTSTANDARD:'COMFORT', COMFORTPLUS:'COMFORT PLUS',
+    COMFORTINDIVIDUAL:'COMFORT INDIVIDUAL', ADAPTIVE:'ADAPTIVE',
+    ECOPRO:'ECO PRO', ECOPROSTANDARD:'ECO PRO', ECOPROINDIVIDUAL:'ECO PRO INDIVIDUAL',
+    ECOPROPLUS:'ECO PRO PLUS'
+};
 function driveMode(v) {
-    const codes={1:'SPORT',2:'SPORT PLUS',3:'SPORT INDIVIDUAL',4:'COMFORT',5:'COMFORT PLUS',
-        6:'COMFORT INDIVIDUAL',7:'ECO PRO',8:'ECO PRO',9:'ECO PRO',10:'ADAPTIVE'};
-    return Object.prototype.hasOwnProperty.call(codes,v)?codes[v]:null;
+    if(typeof v!=='string' && typeof v!=='number')return null;
+    const key=String(v).trim().toUpperCase().replace(/\+$/, 'PLUS').replace(/([A-Z])[ _-]+(?=[A-Z])/g,'$1');
+    return Object.prototype.hasOwnProperty.call(modes,key)?modes[key]:null;
 }
 function temperature(raw,unit) {
     if(!Number.isInteger(raw)||raw<0||raw>=255)return null;

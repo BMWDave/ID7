@@ -11,6 +11,14 @@ assert(fs.existsSync(path.join(js,'kit/fonts/OFL-Barlow.txt')));
 assert(fs.existsSync(path.join(js,'kit/fonts/barlow.json')));
 assert.equal(require(path.join(stage,'source/package.json')).mguAppStartType,'autostart');
 assert.equal(L.driveMode(2),'SPORT PLUS');assert.equal(L.driveMode(255),null);
+for(const [raw,expected] of [['COMFORT','COMFORT'],['comfort_plus','COMFORT PLUS'],
+    ['SPORT_DYNAMIC','SPORT'],['SPORT_EXPERT','SPORT PLUS'],['Sport+','SPORT PLUS'],
+    ['SPORT INDIVIDUAL','SPORT INDIVIDUAL'],['ECO_PRO_STANDARD','ECO PRO'],
+    ['ECO_PRO_INDIVIDUAL','ECO PRO INDIVIDUAL'],['ADAPTIVE','ADAPTIVE'],['4','COMFORT']]){
+    assert.equal(L.driveMode(raw),expected);
+}
+for(const bad of [null,undefined,'','SIGNAL_UNBEFUELLT','RESERVIERT','-1',{},['COMFORT']])
+    assert.equal(L.driveMode(bad),null);
 assert.equal(L.temperature(148,'F'),'212°F');assert.equal(L.temperature(255,'F'),null);
 const sock=new EventEmitter(),packets=[];
 sock.write=b=>packets.push(b);sock.destroy=()=>sock.emit('close');sock.setTimeout=()=>{};
@@ -54,7 +62,22 @@ values.autoOverlay=true;change('autoOverlay');
 assert(!service.running,'startup switch must not start the current session');
 assert(service.save(points,0));assert(service.running);
 service.show(false);
-watchers.statusFESVehicleDynamicSwitchHMI({actualValueModeDrivingExperience:2});
+// Actual G01 diagnostic photo: a text enum, with no active preview.
+const fes=raw=>watchers.statusFESVehicleDynamicSwitchHMI({actualValueModeDrivingExperience:raw});
+fes('COMFORT');
+assert.equal(service.diagnostics()[0].signal,'Receiving');
+assert.equal(service.diagnostics()[0].value,'COMFORT');
+const live=calls.pop();
+assert.equal(live.length,1);
+assert.equal(live[0].text,'COMFORT');
+assert(!live[0].permit);
+assert(P.raster(live[0].text,live[0].p,false));
+fes('SIGNAL_UNBEFUELLT');
+assert.equal(service.diagnostics()[0].signal,'Invalid value');
+assert.deepEqual(calls.pop(),[]);
+fes('SPORT_EXPERT');
+assert.equal(calls.pop()[0].text,'SPORT PLUS');
+fes(2);
 watchers.statusEngineTemperature({temperatureEngineOilDrive:148});
 assert.equal(service.diagnostics()[0].raw,'2');
 assert.equal(service.diagnostics()[5].signal,'Receiving');
