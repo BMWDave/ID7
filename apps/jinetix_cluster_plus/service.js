@@ -7,7 +7,20 @@ function create(ctx,makePanel,makeFuel) {
     let screen=false,zeroUntil=0,sample=null,expiry,previewTimer,output;
     let status='Idle',blocked=false;
     const values={},subs={},raw={};
-    let fuel, fuelStarted=false;
+    const labels=require('./labels').open(ctx.dataDir);
+    const currentMode=()=>L.driveMode(raw[0]);
+    let fuel, fuelStarted=false,pressure;
+    function diagnosticsLink(){
+        if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
+        return fuel;
+    }
+    function updateBoost(text,from,n,reason){
+        const changed=values[6]!==text;
+        values[6]=text;
+        raw[6]=from?from+' '+n:n;
+        subs[6]={status:reason};
+        if(changed)paint();
+    }
     function updateFuel(reading,result,status){
         const data=[reading&&reading.value,reading&&reading.active,result.index];
         const labels=[L.ethanol(data[0],data[1]),'ACTIVE E'+data[1],'MAP '+result.slot];
@@ -21,14 +34,14 @@ function create(ctx,makePanel,makeFuel) {
     }
     function diagnostics(){
         return L.items.map((a,i)=>{
-            const sub=subs[i===0?'mode':i<4?i:'temp'], enabled=saved[i].enabled;
-            const live=i<6,preview=sample&&sample.id===i+1&&parked();
-            const signal=!live?'Preview only':!enabled?'Disabled':panic?'Paused':!running?'Stopped':
+            const sub=subs[i===0?'mode':i===4||i===5?'temp':i], enabled=saved[i].enabled;
+            const preview=sample&&sample.id===i+1&&parked();
+            const signal=!enabled?'Disabled':panic?'Paused':!running?'Stopped':
                 !sub?'Inactive':sub.error?'Signal error':sub.stale?'Stale':values[i]?'Receiving':
                 sub.status|| (sub.last?'Invalid value':sub.proxy&&!sub.proxy.available?'Unavailable':'Waiting');
             const active=preview||signal==='Receiving';
             const layer=active&&output&&output.state?output.state(i+1):'—';
-            return {signal,raw:live&&enabled&&running&&raw[i]!=null?String(raw[i]).slice(0,16):'—',
+            return {signal,raw:enabled&&running&&raw[i]!=null?String(raw[i]).slice(0,16):'—',
                 value:signal==='Receiving'?values[i]:'—',layer:preview?'Sample · '+layer:layer};
         });
     }
@@ -39,7 +52,7 @@ function create(ctx,makePanel,makeFuel) {
         if(!panic&&running)for(const k of Object.keys(values)){
             const i=Number(k);
             if(saved[i].enabled&&values[i]&&(!sample||sample.id!==i+1))
-                entries.push({id:i+1,text:values[i],p:saved[i]});
+                entries.push({id:i+1,text:values[i],p:saved[i],color:i===0?L.modeColor(currentMode()):undefined});
         }
         if(sample&&parked())entries.push(sample);
         blocked=false;
@@ -74,8 +87,7 @@ function create(ctx,makePanel,makeFuel) {
         if(ethanol||map){
             try{
                 if(!fuelStarted)updateFuel(null,{},'Starting MHD');
-                if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
-                fuel.run(ethanol,map);
+                diagnosticsLink().run(ethanol,map);
                 fuelStarted=true;
             }catch(e){
                 if(fuel)fuel.stop();
@@ -87,9 +99,22 @@ function create(ctx,makePanel,makeFuel) {
                 updateFuel(null,{},reason);
             }
         }else{
-            if(fuel)fuel.stop();
+            if(fuel&&fuelStarted)fuel.stop();
             fuelStarted=false;
             for(const i of [1,2,3]){delete subs[i];delete values[i];delete raw[i];}
+        }
+        const boost=live&&saved[6].enabled;
+        if(boost&&!pressure){
+            subs[6]={status:'Waiting'};
+            pressure=require('./pressure').create(()=>diagnosticsLink().link,updateBoost);
+        }
+        watch('sport',boost,'de.bmw.infotainment.drivingexcitement.FES','statusSwitchDriveDynamicSport2',
+            v=>pressure.sport(v),500,()=>{});
+        watch('rpm',boost,vehicle+'CDS','statusEngineSpeed2',
+            v=>pressure.rpm(v.actualValueRPMEngineCrankshaft),1000,()=>{if(pressure)pressure.rpm(null);});
+        if(!boost&&pressure){
+            pressure.stop();pressure=null;
+            delete values[6];delete raw[6];delete subs[6];
         }
         watch('speed',screen&&!panic,vehicle+'Vehicle2','statusCarSpeed2',v=>{
             zeroUntil=v.speedVehicleCentreOfGravity===0?Date.now()+3200:0;
@@ -99,14 +124,14 @@ function create(ctx,makePanel,makeFuel) {
         },1000,()=>{clearTimeout(expiry);zeroUntil=0;stopPreview();});
         watch('mode',live&&saved[0].enabled,'de.bmw.infotainment.drivingexcitement.FES','statusFESVehicleDynamicSwitchHMI',v=>{
             raw[0]=v.actualValueModeDrivingExperience;
-            const m=L.driveMode(v.actualValueModeDrivingExperience);
-            if(m!==values[0]){values[0]=m;paint();}
+            const m=labels.get(currentMode());
+            values[0]=m;paint();
         },10000,()=>{delete values[0];delete raw[0];});
         watch('temp',live&&(saved[4].enabled||saved[5].enabled),vehicle+'CDS','statusEngineTemperature',v=>{
             raw[4]=v.temperatureEngineDrive;raw[5]=v.temperatureEngineOilDrive;
             const unit=settings.get('temperature')==='C'?'C':'F';
             const c=L.temperature(v.temperatureEngineDrive,unit),o=L.temperature(v.temperatureEngineOilDrive,unit);
-            values[4]=c&&'COOLANT '+c; values[5]=o&&'OIL '+o;paint();
+            values[4]=c&&'C: '+c; values[5]=o&&'O: '+o;paint();
         },5000,()=>{delete values[4];delete values[5];delete raw[4];delete raw[5];});
         paint();
     }
@@ -124,10 +149,20 @@ function create(ctx,makePanel,makeFuel) {
         show(on){screen=on;sync();},
         toggle(){if(parked()){running=!running;stopPreview();sync();}},
         cancel(){stopPreview();paint();},
-        preview(i,p){
+        label:labels.get,
+        saveLabel(mode,text){
+            if(!parked())throw Error('Locked');
+            labels.save(mode,text);
+            stopPreview();
+            values[0]=labels.get(currentMode());
+            paint();
+        },
+        preview(i,p,mode,text){
             if(!parked())return;
             stopPreview();
-            const trial={id:i+1,text:L.items[i][2],p,permit:()=>sample===trial&&parked()};
+            const source=mode||'SPORT PLUS';
+            const trial={id:i+1,text:i===0?(text||labels.get(source)):L.items[i][2],
+                color:i===0?L.modeColor(source):undefined,p,permit:()=>sample===trial&&parked()};
             sample=trial;
             previewTimer=setTimeout(()=>{stopPreview();paint();},30000);
             paint();

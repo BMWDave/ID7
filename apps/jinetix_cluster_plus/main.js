@@ -7,10 +7,39 @@ require('./kit/mgu').run({
         const G=require('./kit/gauges'), service=ctx.background||create(ctx);
         const draft=service.saved.map(p=>Object.assign({},p));
         let i=0,step=1,page=0,message='',last='',shown=false;
-        const tabs=['Position','Coordinates','Diagnostics'];
+        const tabs=['Position','Coordinates','Diagnostics','Labels'];
+        const labels=require('./labels');
+        let index=0,edit='',note='';
+        const mode=()=>labels.modes[index];
+        function loadLabel(){
+            service.cancel();edit=service.label(mode());note='';
+        }
+        function editLabel(key){
+            if(!service.parked())return;
+            note='';
+            if(key==='NEXT'||key==='PREV'){
+                index=(index+(key==='NEXT'?1:-1)+labels.modes.length)%labels.modes.length;
+                loadLabel();return;
+            }
+            if(key==='SAVE'||key==='PREVIEW'){
+                if(!labels.valid(edit)){note='Enter a label';return;}
+                if(!require('./panel').raster(edit.trim(),draft[0])){note='Outside panel limits';return;}
+                if(key==='PREVIEW'){service.preview(0,draft[0],mode(),edit.trim());return;}
+                try{service.saveLabel(mode(),edit);edit=service.label(mode());note='Saved';}
+                catch(e){note='Could not save';}
+                return;
+            }
+            if(service.previewing)service.cancel();
+            if(key==='RESET')edit=labels.defaults[mode()];
+            if(key==='CLEAR')edit='';
+            if(key==='DELETE')edit=edit.slice(0,-1);
+            if(key.indexOf('CHAR_')===0&&edit.length<20)edit+=labels.keys[Number(key.slice(5))];
+        }
         function act(key){
             if(key==='LIST')page=page===1?0:1;
             else if(key==='DIAG')page=page===2?0:2;
+            else if(key==='LABELS'){service.cancel();page=page===3?0:3;if(page===3)loadLabel();}
+            else if(page===3){editLabel(key);return draw(true);}
             else if(page)return;
             else if(!service.parked())return;
             else {
@@ -20,7 +49,7 @@ require('./kit/mgu').run({
                 if(key==='STEP')step=step===1?5:step===5?10:1;
                 if(key==='PREVIEW'){if(service.previewing)service.cancel();else service.preview(i,p);}
                 if(key==='RUN')service.toggle();
-                const toggle=key==='ENABLE'&&i<6;
+                const toggle=key==='ENABLE';
                 if(toggle)p.enabled=!p.enabled;
                 const move={LEFT:['x',-1],RIGHT:['x',1],UP:['y',-1],DOWN:['y',1],SMALL:['size',-1],BIG:['size',1]}[key];
                 if(move){
@@ -38,7 +67,7 @@ require('./kit/mgu').run({
                     }
                 }
             }
-            if(page===1)service.cancel();
+            if(page!==3&&service.previewing&&page!==0)service.cancel();
             return draw(true);
         }
         async function draw(force){
@@ -53,6 +82,22 @@ require('./kit/mgu').run({
             if(idle){
                 text('Positioning locked',52,155,44);
                 text('Park the vehicle and wait for a valid zero-speed signal.',52,218,28,t.dim);
+            }else if(page===3){
+                button('PREV','Previous',40,80,190);
+                text(mode(),256,121,29,t.dim);
+                button('NEXT','Next',625,80,150);
+                text(edit+'_',810,121,32,L.modeColor(mode()));
+                if(cv.own){
+                    Array.from(labels.keys).forEach((c,n)=>button('CHAR_'+n,c===' '?'Space':c,
+                        40+(n%14)*109,160+Math.floor(n/14)*72,101));
+                    button('DELETE','Delete',40,389,176);
+                    button('CLEAR','Clear',228,389,166);
+                    button('RESET','Default',406,389,195);
+                    button('PREVIEW','Preview',613,389,196);
+                    button('SAVE','Save',821,389,178,true);
+                    text(note||(service.previewing?'Preview active':'Preview before saving'),1025,430,24,t.dim);
+                    text('Save before changing modes. Keep the speed display clear.',40,492,22,t.dim);
+                }else text('Use the touch display to edit labels.',48,245,28,t.dim);
             }else if(page===2){
                 const cols=[45,355,620,825,1190];
                 text('Renderer · '+service.status,45,86,26,t.accent);
@@ -62,16 +107,16 @@ require('./kit/mgu').run({
                     [L.items[j][1],r.signal,r.raw,r.value,r.layer].forEach((v,k)=>
                         text(v.slice(0,28),cols[k],181+j*41,k===4?21:23,k===1&&v==='Receiving'?t.accent:t.text));
                 });
-                text('FES · Drive mode     /     CDS · Coolant and oil     /     Speed · 0 km/h',45,486,21,t.dim);
+                text('Boost raw · FES gauge kPa or DME absolute kPa     /     Live value · psi',45,486,21,t.dim);
             }else if(page===1){
                 ['Readout','Panel X','Panel Y','Size','Align','Output'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],91,23,t.dim));
                 L.items.forEach((a,j)=>{
                     const p=draft[j],y=141+j*46;
-                    [a[1],p.x,p.y,p.size,p.align,j<6?p.enabled?'Enabled':'Off':'Preview only'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
+                    [a[1],p.x,p.y,p.size,p.align,p.enabled?'Enabled':'Off'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
                 });
                 text('1920 × 720   ·   X follows alignment   ·   '+(JSON.stringify(draft)===JSON.stringify(service.saved)?'Saved':'Unsaved changes'),62,478,23,t.accent);
             }else{
-                const p=draft[i],canLive=i<6;
+                const p=draft[i];
                 text(L.items[i][1],48,111,42);
                 text('X  '+p.x+'     Y  '+p.y+'     Size  '+p.size,48,189,40,t.accent);
                 text(service.previewing?'Sample preview · 30 s timeout':message||'Changes save automatically',48,244,24,t.dim);
@@ -79,7 +124,7 @@ require('./kit/mgu').run({
                 text((service.previewing?r.layer:r.signal+(r.layer==='—'?'':' · '+r.layer)).slice(0,34),48,291,23,t.warn);
                 if(!cv.own){
                     text('Use the iDrive menu to select and move a readout.',48,365,24);
-                    text('Step: '+step+' px    ·    '+(canLive?p.enabled?'Enabled':'Disabled':'Preview only'),48,415,26,t.dim);
+                    text('Step: '+step+' px    ·    '+(p.enabled?'Enabled':'Disabled'),48,415,26,t.dim);
                     text(service.running?'Overlays on':'Overlays off',1218,175,27);
                 }
                 button('NEXT','Next readout',48,325,242);
@@ -93,8 +138,7 @@ require('./kit/mgu').run({
                 button('SMALL','Size -',660,341,206);
                 button('BIG','Size +',882,341,206);
                 button('RUN',service.running?'Stop overlays':'Start overlays',1210,96,337);
-                if(canLive)button('ENABLE',p.enabled?'Disable readout':'Enable readout',1210,178,337,p.enabled);
-                else text('Preview only',1220,218,24,t.dim);
+                button('ENABLE',p.enabled?'Disable readout':'Enable readout',1210,178,337,p.enabled);
                 button('ALIGN','Align · '+p.align,1210,254,337);
                 text('Start overlays with vehicle',1218,350,23,t.dim);
                 text(ctx.settings.get('autoOverlay')?'On':'Off',1218,388,28);
@@ -106,8 +150,10 @@ require('./kit/mgu').run({
         }
         ctx.onTab(n=>{
             if(n<0||n>=tabs.length||n===page)return;
+            if(page===3)service.cancel();
             page=n;
-            if(page===1)service.cancel();
+            if(page===3)loadLabel();
+            if(page!==3&&service.previewing&&page!==0)service.cancel();
             return draw(true);
         });
         ctx.spec.screens[0].buttons.forEach(b=>{if(b[0]!=='BTN_SETTINGS'){ctx.hideButton(b[0]);ctx.ui.onClick(b[0],()=>act(b[0]));}});

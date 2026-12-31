@@ -6,13 +6,23 @@ function json(obj) {
     const b=Buffer.from(JSON.stringify(obj)),packet=Buffer.alloc(b.length+5);
     packet.writeUInt32LE(b.length+1,0); packet[4]=74; b.copy(packet,5); return packet;
 }
-function raster(text,p) {
+function raster(text,p,color) {
     const opts={font:'barlow',align:'center',literal:true};
     const w=Math.ceil(new Canvas(1,1).textWidth(text,p.size,opts))+6,h=Math.ceil(p.size*1.25);
     const x=p.align==='left'?p.x:p.align==='right'?p.x-w:Math.round(p.x-w/2), y=Math.round(p.y-h/2);
     if(x<0||x+w>1920||y<0||y+h>720||w>450)return null;
     const cv=new Canvas(w,h);
-    cv.text(text,w/2,h/2+p.size*0.35,p.size,require('./layout').modeColor(text),opts);
+    cv.text(text,w/2,h/2+p.size*0.35,p.size,color||'#f4f7fb',opts);
+    return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
+}
+function boostRaster(sample,p){
+    const meter=require('./boost')(sample,p);
+    if(!meter)return null;
+    const {x,y,w,h,lines,labels}=meter;
+    if(x<0||x+w>1920||y<0||y+h>720||w>450)return null;
+    const cv=new Canvas(w,h);
+    lines.forEach(args=>cv.line(...args));
+    labels.forEach(args=>cv.text(...args,{font:'barlow',align:'center',literal:true}));
     return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
 }
 function panel(onState,connect) {
@@ -90,9 +100,9 @@ function panel(onState,connect) {
         for(const e of entries){
             // A preview and live value can be identical. Keep their lifetimes separate.
             const preview=!!(e.permit&&e.permit());
-            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align,prev=wanted.get(id);
+            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color,prev=wanted.get(id);
             if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
-            const img=raster(e.text,e.p);
+            const img=id===7?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
             if(!img){
                 blocked=true;
                 states.set(id,'Outside bounds');
@@ -110,4 +120,4 @@ function panel(onState,connect) {
     }
     return {update,close,state:id=>states.get(id)||(wanted.has(id)?'Connecting':'Idle')};
 }
-module.exports={panel,json,raster};
+module.exports={panel,json,raster,boostRaster};

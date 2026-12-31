@@ -3,13 +3,13 @@ const fs = require('fs');
 const path = require('path');
 // Stable order shared with the Mac editor. X follows the alignment anchor. Y is always centered.
 const items = [
-    ['mode','Drive mode','SPORT PLUS',279,390,24,'left'],
+    ['mode','Drive mode','SPORT+',279,390,24,'left'],
     ['ethanol','Ethanol','E40 (38)',50,683,20],
     ['active','MHD Active','ACTIVE E38',549,497,24],
     ['map','Map slot','MAP 2',549,536,24],
-    ['coolant','Coolant','COOLANT 196°F',1839,696,16],
-    ['oil','Oil','OIL 214°F',1781,677,16,'left'],
-    ['boost','Boost','14.2 PSI',987,364,36]
+    ['coolant','Coolant','C: 196°F',1839,696,16],
+    ['oil','Oil','O: 214°F',1781,677,16,'left'],
+    ['boost','Boost','14.2 PSI',279,318,20,'left']
 ];
 function defaults() {
     return items.map(a => ({x:a[3], y:a[4], size:a[5], enabled:false,align:a[6]||'center'}));
@@ -21,7 +21,12 @@ function valid(p) {
 function read(dir) {
     try {
         const data=JSON.parse(fs.readFileSync(path.join(dir,'panel-v1.json'),'utf8'));
-        if(items.every(a=>valid(data[a[0]]))) return items.map(a=>Object.assign({align:'center'},data[a[0]]));
+        if(items.every(a=>valid(data[a[0]]))){
+            const b=data.boost;
+            if(b.x===987&&b.y===364&&b.size===36&&(!b.align||b.align==='center'))
+                data.boost=defaults()[6];
+            return items.map(a=>Object.assign({align:'center'},data[a[0]]));
+        }
     } catch(e) { if(e.code!=='ENOENT') return defaults(); }
     return defaults();
 }

@@ -8,24 +8,24 @@ let profile, layout, selected = 'mode', drag;
 function modeColor(text) {
     if(/^SPORT\b/.test(text))return '#ff4144';
     if(/^COMFORT\b/.test(text))return '#ffcf40';
-    if(/^ECO PRO\b/.test(text))return '#32aaff';
+    if(/^ECO (?:PRO|PLUS)\b/.test(text))return '#32aaff';
     return '#f4f7fb';
 }
 function defaults() {
     const item = (sample,x,y,size,visible=true) => ({sample,align:'center',x:Math.round(x*1920/1632),y,size,weight:600,color:'#f4f7fb',visible});
     if(profile==='codedM') return {
-        mode:{...item('SPORT PLUS',0,390,24),x:279,align:'left'},
+        mode:{...item('SPORT+',0,390,24),x:279,align:'left'},
         ethanol:{...item('E40 (38)',0,683,20),x:50}, active:item('ACTIVE E38',467,497,24,false),
         map:item('MAP 2',467,536,24,false),
-        coolant:{...item('COOLANT 196°F',0,696,16),x:1839}, oil:{...item('OIL 214°F',0,677,16),x:1781,align:'left'},
-        boost:item('14.2 PSI',839,364,36,false)
+        coolant:{...item('C: 196°F',0,696,16),x:1839}, oil:{...item('O: 214°F',0,677,16),x:1781,align:'left'},
+        boost:{...item('14.2 PSI',0,318,20),x:279,align:'left'}
     };
     return {
-        mode:item('SPORT PLUS',816,603,36),
+        mode:item('SPORT+',816,603,36),
         ethanol:item('E40 (38)',346,562,39), active:item('ACTIVE E38',346,607,23,false),
         map:item('MAP 2',492,606,24,false),
-        coolant:item('COOLANT 196°F',1255,563,26), oil:item('OIL 214°F',1255,606,26),
-        boost:item('14.2 PSI',816,215,40,false)
+        coolant:item('C: 196°F',1255,563,26), oil:item('O: 214°F',1255,606,26),
+        boost:item('14.2 PSI',816,215,20,false)
     };
 }
 function validate(data) {
@@ -40,6 +40,7 @@ function validate(data) {
             typeof w.color!=='string' || !/^#[0-9a-f]{6}$/i.test(w.color) || typeof w.visible!=='boolean' ||
             ![400,500,600,700].includes(w.weight) || ['x','y','size'].some(k=>!Number.isInteger(w[k]) ||
             w[k]<Number($(k).min) || w[k]>Number($(k).max))) throw Error('Invalid layout values.');
+        if(id==='boost'&&profile==='codedM'&&w.x===987&&w.y===364&&w.size===36&&w.align==='center')continue;
         for(const k of fields) out[id][k]=w[k];
     }
     return out;
@@ -91,10 +92,25 @@ function render() {
         if(!w.visible)continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        const t=el('text',{'text-anchor':{center:'middle',left:'start',right:'end'}[w.align],'dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:id==='mode'?modeColor(w.sample):w.color});
-        t.textContent=w.sample;
-        g.append(t);$('widgets').append(g);
-        const b=t.getBBox(), left=w.x+b.x, top=w.y+b.y, right=left+b.width, bottom=top+b.height;
+        if(id==='boost'){
+            const meter=boostMeter(w.sample,w);
+            if(!meter){warnings.push('Enter a numeric boost sample');continue;}
+            g.setAttribute('transform','translate('+meter.x+' '+meter.y+')');
+            for(const [x1,y1,x2,y2,width,stroke] of meter.lines)
+                g.append(el('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-linecap':'round'}));
+            for(const [str,x,y,size,fill] of meter.labels){
+                const label=el('text',{x,y,fill,'font-weight':600,'font-size':size,'text-anchor':'middle'});
+                label.textContent=str;g.append(label);
+            }
+            g.append(el('rect',{width:meter.w,height:meter.h,fill:'transparent'}));
+            $('widgets').append(g);
+        }else{
+            const t=el('text',{'text-anchor':{center:'middle',left:'start',right:'end'}[w.align],'dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:id==='mode'?modeColor(w.sample):w.color});
+            t.textContent=w.sample;
+            g.append(t);$('widgets').append(g);
+        }
+        const origin=g.transform.baseVal.getItem(0).matrix;
+        const b=g.getBBox(), left=origin.e+b.x, top=origin.f+b.y, right=left+b.width, bottom=top+b.height;
         if(bottom>=646)warnings.push(names[id]+' in lower band');
         if(left<0||right>1920||top<0||bottom>720)warnings.push(names[id]+' clipped');
         for(const q of boxes)if(left<q.right&&right>q.left&&top<q.bottom&&bottom>q.top)warnings.push(names[id]+' overlaps '+names[q.id]);
@@ -110,7 +126,7 @@ function controls(){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',map:'Map slot shows the selected MHD multi-map slot on supported 5D55 tunes. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode colors follow the mode automatically. Try COMFORT, SPORT PLUS or ECO PRO.',boost:'Optional boost readout. Sample gauge pressure only.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',map:'Map slot shows the selected MHD multi-map slot on supported 5D55 tunes. MHD Active does not identify which map is selected.',active:'MHD Active is the ethanol value used by the tune, separate from the sensor reading.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
 function switchProfile(){

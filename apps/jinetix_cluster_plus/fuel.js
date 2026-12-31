@@ -65,7 +65,7 @@ function create(ctx,emit) {
         }
     });
     link.init().catch(e=>ctx.log.warn(String(e)));
-    return {stop,run(ethanol,map){
+    return {link,stop,run(ethanol,map){
         if(session&&session.ethanol===ethanol&&session.map===map)return;
         start(ethanol,map);
     }};

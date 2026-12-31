@@ -1,19 +1,19 @@
 {
-  "id":"jinetix_cluster_plus", "version":"0.4.1", "vendor":"Jinetix", "loggingId":"BD02",
-  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, engine temperatures, MHD ethanol and map slot.",
+  "id":"jinetix_cluster_plus", "version":"0.5.0", "vendor":"Jinetix", "loggingId":"BD02",
+  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, engine temperatures, boost, MHD ethanol and map slot.",
   "iconGlyph":"jinetix-cluster-plus", "mguHmi":["ID7"], "autostart":true,
   "requires":{"cluster-render":"0.11.10","idrive7-renderd":"2.1.18","mgu-inputgate":"1.1.0"},
   "signals":{
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu":{
-      "_optional":"MHD ethanol and map slot","_instances":"SystemFunctionsInternalTasuInst1",
+      "_optional":"MHD and boost fallback","_instances":"SystemFunctionsInternalTasuInst1",
       "_methods":["sendTasuRequest"],"_broadcasts":["sendTasuResponse"]
     },
     "de.bmw.infotainment.vehicle.Vehicle2":{"statusCarSpeed2":"rs"},
-    "de.bmw.infotainment.drivingexcitement.FES":{"_optional":"Drive mode","statusFESVehicleDynamicSwitchHMI":"rs"},
-    "de.bmw.infotainment.vehicle.CDS":{"_optional":"Coolant and oil temperatures","statusEngineTemperature":"rs"}
+    "de.bmw.infotainment.drivingexcitement.FES":{"_optional":"Drive mode and boost","statusSwitchDriveDynamicSport2":"rs","statusFESVehicleDynamicSwitchHMI":"rs"},
+    "de.bmw.infotainment.vehicle.CDS":{"_optional":"Temperatures and boost fallback","statusEngineSpeed2":"rs","statusEngineTemperature":"rs"}
   },
   "screens":[{"name":"MAIN","kind":"canvas","title":"Cluster Plus","buttons":[
-    ["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
+    ["LABELS","Mode labels"],["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
     ["ALIGN","Change alignment"],["STEP","Change step"],["PREVIEW","Preview"],["DIAG","Diagnostics"],["LIST","Coordinates"],
     ["SMALL","Smaller"],["BIG","Larger"],["ENABLE","Toggle readout"],["RUN","Start / stop"],["BTN_SETTINGS","Settings"]
   ]}],

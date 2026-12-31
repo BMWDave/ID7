@@ -4,3 +4,4 @@ Signal references: Hyperionism Cockpit+ and the MGU App Kit.
 ECO PRO signal references: github.com/eroobeeroo/idrive7-cluster-info and github.com/ALMSTRA/idv7lol.
 MHD ECA uses the shared MIT-licensed reader derived from Alex Perea's work (kit/mhd/NOTICE).
 5D55 map metadata reference: IterioDev Live Adjustments 1.3.0, https://github.com/IterioDev/car-apps
+Boost signal references: ALMSTRA/idv7lol (8851d93) and eroobeeroo/idrive7-cluster-info (9c45535).
