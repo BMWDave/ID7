@@ -87,7 +87,7 @@ function create(ctx,makePanel) {
     return {
         parked, diagnostics, get running(){return running;},get saved(){return saved;},
         get previewing(){return !!sample;},
-        get status(){return blocked?'Outside panel or lower band':status;},
+        get status(){return blocked?'Outside panel':status;},
         show(on){screen=on;sync();},
         toggle(){if(parked()){running=!running;stopPreview();sync();}},
         cancel(){stopPreview();paint();},

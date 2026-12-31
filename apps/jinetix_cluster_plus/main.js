@@ -26,7 +26,8 @@ require('./kit/mgu').run({
                 if(move){
                     L.nudge(p,move[0],move[1]*step);
                 }
-                if(move||toggle){
+                if(key==='ALIGN')p.align={center:'left',left:'right',right:'center'}[p.align];
+                if(move||toggle||key==='ALIGN'){
                     try{
                         if(!service.save(draft,toggle?i:undefined))throw Error('Locked');
                         if(service.previewing)service.preview(i,p);
@@ -63,12 +64,12 @@ require('./kit/mgu').run({
                 });
                 text('FES · Drive mode     /     CDS · Coolant and oil     /     Speed · 0 km/h',45,486,21,t.dim);
             }else if(page===1){
-                ['Readout','Panel X','Panel Y','Size','Output'].forEach((s,k)=>text(s,[62,535,765,995,1210][k],91,23,t.dim));
+                ['Readout','Panel X','Panel Y','Size','Align','Output'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],91,23,t.dim));
                 L.items.forEach((a,j)=>{
                     const p=draft[j],y=141+j*46;
-                    [a[1],p.x,p.y,p.size,[0,4,5].includes(j)?p.enabled?'Enabled':'Off':'Preview only'].forEach((s,k)=>text(s,[62,535,765,995,1210][k],y,29));
+                    [a[1],p.x,p.y,p.size,p.align,[0,4,5].includes(j)?p.enabled?'Enabled':'Off':'Preview only'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
                 });
-                text('1920 × 720   ·   Center coordinates   ·   '+(JSON.stringify(draft)===JSON.stringify(service.saved)?'Saved':'Unsaved changes'),62,478,23,t.accent);
+                text('1920 × 720   ·   X follows alignment   ·   '+(JSON.stringify(draft)===JSON.stringify(service.saved)?'Saved':'Unsaved changes'),62,478,23,t.accent);
             }else{
                 const p=draft[i],canLive=[0,4,5].includes(i);
                 text(L.items[i][1],48,111,42);
@@ -94,10 +95,11 @@ require('./kit/mgu').run({
                 button('RUN',service.running?'Stop overlays':'Start overlays',1210,96,337);
                 if(canLive)button('ENABLE',p.enabled?'Disable readout':'Enable readout',1210,178,337,p.enabled);
                 else text('Preview only',1220,218,24,t.dim);
-                text('Start overlays with vehicle',1218,304,23,t.dim);
-                text(ctx.settings.get('autoOverlay')?'On':'Off',1218,345,28);
-                text('Change in Settings',1218,389,22,t.dim);
-                text('Lower strip · Parked preview only. Keep warnings clear.',608,468,21,t.dim);
+                button('ALIGN','Align · '+p.align,1210,254,337);
+                text('Start overlays with vehicle',1218,350,23,t.dim);
+                text(ctx.settings.get('autoOverlay')?'On':'Off',1218,388,28);
+                text('Change in Settings',1218,426,22,t.dim);
+                text('Keep warnings and factory readouts clear.',608,468,21,t.dim);
             }
             G.frame(cv,t,tabs,page,[]);
             await ctx.ui.image('MAIN_GFX',cv);

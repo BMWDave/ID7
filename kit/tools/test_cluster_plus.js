@@ -13,7 +13,7 @@ assert.equal(require(path.join(stage,'source/package.json')).mguAppStartType,'au
 assert.equal(L.driveMode(2),'SPORT PLUS');assert.equal(L.driveMode(255),null);
 for(const [raw,expected] of [['COMFORT','COMFORT'],['comfort_plus','COMFORT PLUS'],
     ['SPORT_DYNAMIC','SPORT'],['SPORT_EXPERT','SPORT PLUS'],['Sport+','SPORT PLUS'],
-    ['SPORT INDIVIDUAL','SPORT INDIVIDUAL'],['ECO_PRO_STANDARD','ECO PRO'],
+    ['SPORT INDIVIDUAL','SPORT INDIVIDUAL'],['ECO_PRO_EFFICIENT','ECO PRO'],[8,'ECO PRO PLUS'],[9,'ECO PRO INDIVIDUAL'],['ECO_PRO_STANDARD','ECO PRO'],
     ['ECO_PRO_INDIVIDUAL','ECO PRO INDIVIDUAL'],['ADAPTIVE','ADAPTIVE'],['4','COMFORT']]){
     assert.equal(L.driveMode(raw),expected);
 }
@@ -40,8 +40,20 @@ assert(!panel.update([Object.assign({permit:()=>true},strip)]));
 assert.equal(command(packets.length-2).y,651);
 sock.emit('data',P.json({ev:'layer',ref:1,state:'shown'}));
 assert.equal(panel.state(1),'shown');
-assert(panel.update([strip]),'identical live text must never reuse the preview');
-assert.equal(panel.state(1),'Lower band blocked');
+assert(!panel.update([strip]));
+for(const align of ['left','right','center']){
+    strip.p.align=align;
+    assert(!panel.update([strip]));
+    for(const label of ['SPORT','SPORT INDIVIDUAL']){
+        const img=P.raster(label,strip.p);
+        assert.equal(img.x,align==='left'?960:align==='right'?960-img.w:Math.round(960-img.w/2));
+    }
+    assert.equal(command(packets.length-2).x,P.raster(strip.text,strip.p).x);
+}
+const old=L.defaults();old.forEach(p=>delete p.align);
+L.save(dir,old);assert.deepEqual(L.read(dir),L.defaults());
+old[0].align='left';L.save(dir,old);assert.equal(L.read(dir)[0].align,'left');
+L.save(dir,L.defaults());
 assert(!P.raster('TEST',{x:960,y:719,size:30},true));
 const watchers={},values={autoOverlay:false},calls=[];
 let panic,change;

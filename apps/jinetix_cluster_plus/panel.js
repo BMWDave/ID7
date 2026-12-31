@@ -6,11 +6,11 @@ function json(obj) {
     const b=Buffer.from(JSON.stringify(obj)),packet=Buffer.alloc(b.length+5);
     packet.writeUInt32LE(b.length+1,0); packet[4]=74; b.copy(packet,5); return packet;
 }
-function raster(text,p,preview) {
+function raster(text,p) {
     const opts={font:'barlow',align:'center',literal:true};
     const w=Math.ceil(new Canvas(1,1).textWidth(text,p.size,opts))+6,h=Math.ceil(p.size*1.25);
-    const x=Math.round(p.x-w/2), y=Math.round(p.y-h/2);
-    if(x<0||x+w>1920||y<0||y+h>720||(!preview&&y+h>=646)||w>450)return null;
+    const x=p.align==='left'?p.x:p.align==='right'?p.x-w:Math.round(p.x-w/2), y=Math.round(p.y-h/2);
+    if(x<0||x+w>1920||y<0||y+h>720||w>450)return null;
     const cv=new Canvas(w,h);
     cv.text(text,w/2,h/2+p.size*0.35,p.size,'#f4f7fb',opts);
     return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
@@ -88,14 +88,14 @@ function panel(onState,connect) {
         const keep=new Set();
         let blocked=false;
         for(const e of entries){
-            // A preview and live value can be identical. Never reuse preview clearance for live data.
+            // A preview and live value can be identical. Keep their lifetimes separate.
             const preview=!!(e.permit&&e.permit());
-            const id=e.id,key=e.text+'@'+e.p.size+':'+preview,prev=wanted.get(id);
+            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align,prev=wanted.get(id);
             if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
-            const img=raster(e.text,e.p,preview);
+            const img=raster(e.text,e.p);
             if(!img){
                 blocked=true;
-                states.set(id,!preview&&e.p.y+Math.ceil(e.p.size*1.25)/2>=645.5?'Lower band blocked':'Outside bounds');
+                states.set(id,'Outside bounds');
                 continue;
             }
             keep.add(id);wanted.set(id,Object.assign(img,{key,permit:e.permit,cx:e.p.x,cy:e.p.y}));

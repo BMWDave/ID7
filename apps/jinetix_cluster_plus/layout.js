@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-// Stable order shared with the Mac editor. X and Y denote the center of each label.
+// Stable order shared with the Mac editor. X follows the alignment anchor. Y is always centered.
 const items = [
     ['mode','Drive mode','SPORT PLUS',987,540,33],
     ['ethanol','Ethanol','E40',549,451,39],
@@ -12,16 +12,16 @@ const items = [
     ['boost','Boost','14.2 PSI',987,364,36]
 ];
 function defaults() {
-    return items.map(a => ({x:a[3], y:a[4], size:a[5], enabled:false}));
+    return items.map(a => ({x:a[3], y:a[4], size:a[5], enabled:false,align:'center'}));
 }
 function valid(p) {
-    return p && Number.isInteger(p.x) && p.x>=0 && p.x<=1920 && Number.isInteger(p.y) &&
+    return p && (p.align===undefined || ['center','left','right'].includes(p.align)) && Number.isInteger(p.x) && p.x>=0 && p.x<=1920 && Number.isInteger(p.y) &&
         p.y>=0 && p.y<=720 && Number.isInteger(p.size) && p.size>=16 && p.size<=92 && typeof p.enabled==='boolean';
 }
 function read(dir) {
     try {
         const data=JSON.parse(fs.readFileSync(path.join(dir,'panel-v1.json'),'utf8'));
-        if(items.every(a=>valid(data[a[0]]))) return items.map(a=>data[a[0]]);
+        if(items.every(a=>valid(data[a[0]]))) return items.map(a=>Object.assign({align:'center'},data[a[0]]));
     } catch(e) { if(e.code!=='ENOENT') return defaults(); }
     return defaults();
 }
@@ -40,12 +40,12 @@ function nudge(p,key,delta) {
 // Only render recognized modes. Never treat a missing or reserved value as Comfort.
 const modes = {
     1:'SPORT', 2:'SPORT PLUS', 3:'SPORT INDIVIDUAL', 4:'COMFORT', 5:'COMFORT PLUS',
-    6:'COMFORT INDIVIDUAL', 7:'ECO PRO', 8:'ECO PRO', 9:'ECO PRO', 10:'ADAPTIVE',
+    6:'COMFORT INDIVIDUAL', 7:'ECO PRO', 8:'ECO PRO PLUS', 9:'ECO PRO INDIVIDUAL', 10:'ADAPTIVE',
     SPORT:'SPORT', SPORTSTANDARD:'SPORT', SPORTDYNAMIC:'SPORT',
     SPORTEXPERT:'SPORT PLUS', SPORTPLUS:'SPORT PLUS', SPORTINDIVIDUAL:'SPORT INDIVIDUAL',
     COMFORT:'COMFORT', COMFORTSTANDARD:'COMFORT', COMFORTPLUS:'COMFORT PLUS',
     COMFORTINDIVIDUAL:'COMFORT INDIVIDUAL', ADAPTIVE:'ADAPTIVE',
-    ECOPRO:'ECO PRO', ECOPROSTANDARD:'ECO PRO', ECOPROINDIVIDUAL:'ECO PRO INDIVIDUAL',
+    ECOPRO:'ECO PRO', ECOPROEFFICIENT:'ECO PRO', ECOPROSTANDARD:'ECO PRO', ECOPROINDIVIDUAL:'ECO PRO INDIVIDUAL',
     ECOPROPLUS:'ECO PRO PLUS'
 };
 function driveMode(v) {

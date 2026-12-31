@@ -5,8 +5,8 @@ A Jinetix positioning tool for the KOMBI4 panel. Requires Cluster renderer 0.11.
 ## Position a readout
 
 1. Park safely. Open Position and wait for a current zero-speed reading. Select Next readout and Preview sample. Only the selected sample is simulated. It expires after 30 seconds without adjustment and stops when leaving the screen, losing the speed signal, or moving.
-2. Move with the four arrows. Step cycles through 1, 5 and 10 pixels and also applies to text size. Keep warnings, native readouts and navigation clear. Parked samples can enter the lower strip. Live labels are blocked when their bottom edge reaches Y 646. All labels must fit within the panel. The preview cannot detect all native obstructions.
-3. Adjustments save automatically. Photograph Coordinates while parked. The origin is the upper left, with positive X right and positive Y down. Each position is a label center on a 1920 × 720 panel.
+2. Move with the four arrows. Step cycles through 1, 5 and 10 pixels and also applies to text size. Keep warnings, native readouts and navigation clear. Live labels and previews can use the lower strip. Check the longest label while parked before enabling it. All labels must fit within the panel. The preview cannot detect all native obstructions.
+3. Adjustments save automatically. Photograph Coordinates while parked. The origin is the upper left, with positive X right and positive Y down. Use Align to cycle between center, left and right for each readout. X anchors the selected edge or center on the 1920 × 720 panel. Y stays centered.
 4. Run `npm run cluster` on the Mac, open [Layout Studio](http://127.0.0.1:7318/), select the matching profile and click Car coordinates. Enter the rows from the photo, apply and export the layout. Changes on the Mac do not automatically update the vehicle.
 
 ## Live display

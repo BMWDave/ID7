@@ -1,5 +1,5 @@
 {
-  "id":"jinetix_cluster_plus", "version":"0.2.1", "vendor":"Jinetix", "loggingId":"BD02",
+  "id":"jinetix_cluster_plus", "version":"0.3.0", "vendor":"Jinetix", "loggingId":"BD02",
   "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and read-only drive mode and engine temperatures.",
   "iconGlyph":"jinetix-cluster-plus", "mguHmi":["ID7"], "autostart":true,
   "requires":{"cluster-render":"0.11.10","idrive7-renderd":"2.1.18","mgu-inputgate":"1.1.0"},
@@ -10,7 +10,7 @@
   },
   "screens":[{"name":"MAIN","kind":"canvas","title":"Cluster Plus","buttons":[
     ["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
-    ["STEP","Change step"],["PREVIEW","Preview"],["DIAG","Diagnostics"],["LIST","Coordinates"],
+    ["ALIGN","Change alignment"],["STEP","Change step"],["PREVIEW","Preview"],["DIAG","Diagnostics"],["LIST","Coordinates"],
     ["SMALL","Smaller"],["BIG","Larger"],["ENABLE","Toggle readout"],["RUN","Start / stop"],["BTN_SETTINGS","Settings"]
   ]}],
   "settings":[

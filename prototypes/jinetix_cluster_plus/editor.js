@@ -2,11 +2,11 @@
 const $ = id => document.getElementById(id);
 const stage = $('stage'), app = 'jinetix_cluster_plus';
 const names = {mode:'Drive mode', ethanol:'Ethanol', active:'MHD Active', map:'Map slot', coolant:'Coolant', oil:'Oil', boost:'Boost'};
-const fields = ['sample','x','y','size','weight','color','visible'];
+const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
 function defaults() {
-    const item = (sample,x,y,size,visible=true) => ({sample,x:Math.round(x*1920/1632),y,size,weight:600,color:'#f4f7fb',visible});
+    const item = (sample,x,y,size,visible=true) => ({sample,align:'center',x:Math.round(x*1920/1632),y,size,weight:600,color:'#f4f7fb',visible});
     if(profile==='codedM') return {
         mode:item('SPORT PLUS',839,540,33),
         ethanol:item('E40',467,451,39), active:item('ACTIVE E40',467,497,24),
@@ -29,7 +29,8 @@ function validate(data) {
         const w=data.widgets[id];
         if(data.width===1632 && w && Number.isInteger(w.x)) w.x=Math.round(w.x*1920/1632);
         if(![1632,1920].includes(data.width)||data.height!==720) throw Error('Unexpected canvas size.');
-        if(!w || typeof w.sample!=='string' || !w.sample.trim() || w.sample.length>22 ||
+        if(w && w.align===undefined)w.align='center';
+        if(!w || !['left','center','right'].includes(w.align) || typeof w.sample!=='string' || !w.sample.trim() || w.sample.length>22 ||
             typeof w.color!=='string' || !/^#[0-9a-f]{6}$/i.test(w.color) || typeof w.visible!=='boolean' ||
             ![400,500,600,700].includes(w.weight) || ['x','y','size'].some(k=>!Number.isInteger(w[k]) ||
             w[k]<Number($(k).min) || w[k]>Number($(k).max))) throw Error('Invalid layout values.');
@@ -84,7 +85,7 @@ function render() {
         if(!w.visible)continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        const t=el('text',{'text-anchor':'middle','dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:w.color});
+        const t=el('text',{'text-anchor':{center:'middle',left:'start',right:'end'}[w.align],'dominant-baseline':'central','font-size':w.size,'font-weight':w.weight,fill:w.color});
         t.textContent=w.sample;
         g.append(t);$('widgets').append(g);
         const b=t.getBBox(), left=w.x+b.x, top=w.y+b.y, right=left+b.width, bottom=top+b.height;
@@ -94,7 +95,7 @@ function render() {
         boxes.push({id,left,right,top,bottom});
         g.prepend(el('rect',{x:b.x-6,y:b.y-4,width:b.width+12,height:b.height+8,rx:5,fill:'transparent',stroke:!clean&&id===selected?'#75c8ff':'none','stroke-width':2}));
     }
-    $('note').textContent=warnings.join(' · ')||'Lower band reserved · Native indicators and warnings require in-car verification.';
+    $('note').textContent=warnings.join(' · ')||'Native indicators and warnings require in-car verification.';
     $('undo').disabled=!histories[profile].length;
 }
 function controls(){
@@ -137,7 +138,7 @@ for(const k of fields) {
         if(!input.checkValidity()||!input.value.trim())return;
         if(!editing)remember();
         editing=true;
-        layout[selected][k]=k==='visible'?input.value==='1':['sample','color'].includes(k)?input.value.trim():Number(input.value);
+        layout[selected][k]=k==='visible'?input.value==='1':['sample','color','align'].includes(k)?input.value.trim():Number(input.value);
         render();save();
     };
     input.onblur=input.onchange=()=>{editing=false;controls();};
@@ -205,13 +206,13 @@ document.fonts.addEventListener('loadingdone',render);
 $('car').onclick=()=>{
     const rows=$('rows');
     rows.replaceChildren();
-    for(const title of ['Readout','Panel X','Panel Y','Size']){
+    for(const title of ['Readout','Panel X','Panel Y','Size','Align']){
         const h=document.createElement('strong');h.textContent=title;rows.append(h);
     }
     for(const [id,title] of Object.entries(names)){
         const label=document.createElement('span');label.textContent=title;rows.append(label);
-        for(const k of ['x','y','size']){
-            const input=$(k).cloneNode(false);
+        for(const k of ['x','y','size','align']){
+            const input=$(k).cloneNode(true);
             input.id=id+'-'+k; input.required=true;input.value=layout[id][k];
             input.setAttribute('aria-label',title+' '+k);
             rows.append(input);
@@ -222,6 +223,6 @@ $('car').onclick=()=>{
 $('cancel').onclick=()=>$('coords').close();
 $('transfer').onsubmit=e=>{
     e.preventDefault();remember();
-    for(const id in names)for(const k of ['x','y','size'])layout[id][k]=Number($(id+'-'+k).value);
+    for(const id in names)for(const k of ['x','y','size','align'])layout[id][k]=k==='align'?$(id+'-'+k).value:Number($(id+'-'+k).value);
     $('coords').close();controls();save();
 };
