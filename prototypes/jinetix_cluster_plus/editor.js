@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), app = 'jinetix_cluster_plus';
-const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap',shift:'Shift lights'};
+const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap',shift:'Shift lights',strip:'Redline'};
 const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
@@ -20,6 +20,7 @@ function defaults() {
         oil:{...item('O: 214°F',0,686,17),x:1757,align:'left'},
         boost:{...item('14.2 PSI',0,254,20),x:396,align:'left'},
         flap:{...item('OPEN',0,440,26),x:285,align:'left'},
+        strip:{...item('Strip',0,0,16,false),...Redline.config()},
         shift:{...item('6500',816,143,46,false),redline:6500}
     };
     return {
@@ -27,6 +28,7 @@ function defaults() {
         ethanol:item('E40 (38)',346,562,39),
         coolant:item('C: 196°F',1255,563,26), oil:item('O: 214°F',1255,606,26),
         boost:item('14.2 PSI',816,215,20,false),flap:{...item('OPEN',0,243,26,false),x:279,align:'left'},
+        strip:{...item('Strip',0,0,16,false),...Redline.config()},
         shift:{...item('6500',816,143,46,false),redline:6500}
     };
 }
@@ -35,6 +37,10 @@ function validate(data) {
     const out=defaults();
     for(const id of Object.keys(out)) {
         const w=data.widgets[id];
+        if(id==='strip'){
+            if(w)Object.assign(out.strip,Redline.config(w),{visible:w.visible===true});
+            continue;
+        }
         if((id==='flap'||id==='shift')&&!w)continue;
         if(id==='shift'&&w&&Number.isInteger(w.redline)&&w.redline>=4500&&w.redline<=7500&&w.redline%100===0)
             out.shift.redline=w.redline;
@@ -112,7 +118,15 @@ function render() {
         if(!w.visible&&!(id==='shift'&&phase))continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        if(id==='shift'){
+        if(id==='strip'){
+            const img=Redline.raster(w,selected==='strip'&&$('guideStrip').checked&&!clean);
+            if(!Redline.fits(img)){warnings.push('Redline · check endpoints and bounds');continue;}
+            const cv=document.createElement('canvas');
+            cv.width=img.w;cv.height=img.h;
+            cv.getContext('2d').putImageData(new ImageData(img.pixels,img.w,img.h),0,0);
+            g.append(el('image',{x:img.x-w.x,y:img.y-w.y,width:img.w,height:img.h,href:cv.toDataURL()}));
+            $('widgets').append(g);
+        }else if(id==='shift'){
             const meter=shiftLights(phase||shiftStage(Number(w.sample),w.redline),w);
             g.setAttribute('transform','translate('+meter.x+' '+meter.y+')');
             g.append(el('rect',{width:meter.w,height:meter.h,fill:'transparent'}));
@@ -159,7 +173,27 @@ $('redline').onchange=()=>{
     remember();layout.shift.redline=Number($('redline').value);render();save();
 };
 $('boostNumber').onchange=()=>{remember();layout.boost.boostNumber=$('boostNumber').checked;render();save();};
+const stripInputs={};
+for(const [key,[label,initial,min,max,step=1]] of Object.entries(Redline.fields)){
+    if(key==='x'||key==='y')continue;
+    const wrap=document.createElement('label'),input=document.createElement('input');
+    Object.assign(input,{type:'number',min,max,step,id:'strip-'+key});
+    wrap.append(label,input);$('stripFields').append(wrap);stripInputs[key]=input;
+    input.oninput=()=>{
+        if(!input.value||!input.checkValidity())return;
+        remember();layout.strip[key]=Number(input.value);render();save();
+    };
+    input.onblur=()=>{input.value=layout.strip[key];};
+}
+$('guideStrip').onchange=render;
+$('resetStrip').onclick=()=>{
+    remember();layout.strip=defaults().strip;$('guideStrip').checked=false;controls();save();
+};
 function controls(){
+    const strip=selected==='strip';
+    $('stripOptions').hidden=!strip;
+    for(const key of ['sample','align','size','weight','color'])$(key).parentElement.hidden=strip;
+    for(const [key,input] of Object.entries(stripInputs))input.value=layout.strip[key];
     if(selected!=='shift'&&animation)stopAnimation();
     $('redlineOption').hidden=selected!=='shift';
     $('redline').value=layout.shift.redline;
@@ -171,7 +205,7 @@ function controls(){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({shift:'Enter sample RPM or animate the sweep. The simulator redline is saved with this profile.',flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({strip:'X and Y anchor the strip. Left and right offsets move each end before rotation. Negative curve bows upward. Match these values in the car under Redline.',shift:'Enter sample RPM or animate the sweep. The simulator redline is saved with this profile.',flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
 // Apply adjustments in panel coordinates, outside the original reference crop.
@@ -252,7 +286,7 @@ function switchProfile(){
 }
 for(const id in names){
     const b=document.createElement('button');b.textContent=names[id];b.dataset.key=id;
-    b.onclick=()=>{selected=id;controls();stage.focus();};$('layers').append(b);
+    b.onclick=()=>{selected=id;if(id==='strip'&&!layout.strip.visible){remember();layout.strip.visible=true;save();}controls();stage.focus({preventScroll:true});};$('layers').append(b);
 }
 for(const k of fields) {
     const input=$(k);
@@ -345,6 +379,7 @@ $('car').onclick=()=>{
         const h=document.createElement('strong');h.textContent=title;rows.append(h);
     }
     for(const [id,title] of Object.entries(names)){
+        if(id==='strip')continue;
         const label=document.createElement('span');label.textContent=title;rows.append(label);
         for(const k of ['x','y','size','align']){
             const input=$(k).cloneNode(true);
@@ -358,6 +393,6 @@ $('car').onclick=()=>{
 $('cancel').onclick=()=>$('coords').close();
 $('transfer').onsubmit=e=>{
     e.preventDefault();remember();
-    for(const id in names)for(const k of ['x','y','size','align'])layout[id][k]=k==='align'?$(id+'-'+k).value:Number($(id+'-'+k).value);
+    for(const id in names)if(id!=='strip')for(const k of ['x','y','size','align'])layout[id][k]=k==='align'?$(id+'-'+k).value:Number($(id+'-'+k).value);
     $('coords').close();controls();save();
 };

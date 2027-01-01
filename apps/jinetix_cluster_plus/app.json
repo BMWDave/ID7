@@ -1,5 +1,5 @@
 {
-  "id":"jinetix_cluster_plus", "version":"0.7.1", "vendor":"Jinetix", "loggingId":"BD02",
+  "id":"jinetix_cluster_plus", "version":"0.8.0", "vendor":"Jinetix", "loggingId":"BD02",
   "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, shift lights, engine temperatures, exhaust flap, boost, MHD ethanol.",
   "iconGlyph":"jinetix-cluster-plus", "mguHmi":["ID7"], "autostart":true,
   "requires":{"cluster-render":"0.11.10","idrive7-renderd":"2.1.18","mgu-inputgate":"1.1.0"},
@@ -13,7 +13,7 @@
     "de.bmw.infotainment.vehicle.CDS":{"_optional":"Temperatures, shift lights and boost fallback","statusEngineSpeed2":"rs","statusEngineTemperature":"rs"}
   },
   "screens":[{"name":"MAIN","kind":"canvas","title":"Cluster Plus","buttons":[
-    ["SHIFT","Shift lights"],["LABELS","Mode labels"],["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
+    ["REDLINE","Redline"],["SHIFT","Shift lights"],["LABELS","Mode labels"],["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
     ["ALIGN","Change alignment"],["STEP","Change step"],["PREVIEW","Preview"],["DIAG","Diagnostics"],["LIST","Coordinates"],["RESET_LAYOUT","Reset to defaults"],
     ["SMALL","Smaller"],["BIG","Larger"],["ENABLE","Toggle readout"],["RUN","Start / stop"],["BTN_SETTINGS","Settings"]
   ]}],

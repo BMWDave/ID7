@@ -7,7 +7,8 @@ require('./kit/mgu').run({
         const G=require('./kit/gauges'), service=ctx.background||create(ctx);
         const draft=service.saved.map(p=>Object.assign({},p));
         let i=0,step=1,page=0,message='',last='',shown=false;
-        const tabs=['Position','Coordinates','Diagnostics','Labels','Shift Lights'];
+        const tabs=['Position','Coordinates','Diagnostics','Labels','Shift Lights','Redline'];
+        const redTab=require('./redline-tab').create(service,ctx.settings);
         const shiftTab=require('./shift-tab').create(service,ctx.settings,draft);
         const labels=require('./labels');
         let index=0,edit='',note='';
@@ -57,6 +58,11 @@ require('./kit/mgu').run({
         function act(key){
             if(key==='RESET_LAYOUT'){resetLayout();return draw(true);}
             resetUntil=0;resetNote='';
+            if(key==='REDLINE'||(page===5&&['SHIFT','LIST','DIAG','LABELS'].includes(key))){
+                redTab.leave();shiftTab.leave();service.cancel();
+                if(key==='REDLINE'){page=page===5?0:5;return draw(true);}
+            }
+            if(page===5&&!['SHIFT','LIST','DIAG','LABELS'].includes(key)){redTab.change(key);return draw(true);}
             if(key==='SHIFT'||(page===4&&['LIST','DIAG','LABELS'].includes(key))){
                 shiftTab.leave();service.cancel();
                 if(key==='SHIFT'){page=page===4?0:4;return draw(true);}
@@ -101,8 +107,8 @@ require('./kit/mgu').run({
             const idle=!service.parked(),rows=service.diagnostics();
             if(idle||page!==1){resetUntil=0;resetNote='';}
             const confirming=Date.now()<resetUntil;
-            if(idle)shiftTab.leave();
-            const state=[shiftTab.armed(),ctx.settings.get('shiftRpm'),confirming,idle,service.status,service.previewing,service.running,page,ctx.settings.get('autoOverlay'),
+            if(idle){shiftTab.leave();redTab.leave();}
+            const state=[redTab.armed(),shiftTab.armed(),ctx.settings.get('shiftRpm'),confirming,idle,service.status,service.previewing,service.running,page,ctx.settings.get('autoOverlay'),
                 JSON.stringify(rows)].join('/');
             if(!force&&state===last)return 250;
             last=state;
@@ -114,6 +120,8 @@ require('./kit/mgu').run({
                 text('Park the vehicle and wait for a valid zero-speed signal.',52,218,28,t.dim);
             }else if(page===4){
                 shiftTab.draw(text,button,t);
+            }else if(page===5){
+                redTab.draw(text,button,t);
             }else if(page===3){
                 button('PREV','Previous',40,80,190);
                 text(mode(),256,121,29,t.dim);
@@ -185,6 +193,7 @@ require('./kit/mgu').run({
         }
         ctx.onTab(n=>{
             if(n<0||n>=tabs.length||n===page)return;
+            if(page===5){redTab.leave();service.cancel();}
             if(page===4)shiftTab.leave();
             if(page===3||page===4)service.cancel();
             page=n;
@@ -193,7 +202,7 @@ require('./kit/mgu').run({
             return draw(true);
         });
         ctx.spec.screens[0].buttons.forEach(b=>{if(b[0]!=='BTN_SETTINGS'){ctx.hideButton(b[0]);ctx.ui.onClick(b[0],()=>act(b[0]));}});
-        ctx.ui.onVisible((name,on)=>{if(name==='MAIN'){shown=on;resetUntil=0;shiftTab.leave();service.show(on);last='';}});
+        ctx.ui.onVisible((name,on)=>{if(name==='MAIN'){shown=on;resetUntil=0;shiftTab.leave();redTab.leave();service.show(on);last='';}});
         ctx.onLayout(()=>{last='';});
         ctx.loop('MAIN',2,()=>{if(!shown){shown=true;service.show(true);}return draw(false);});
     }

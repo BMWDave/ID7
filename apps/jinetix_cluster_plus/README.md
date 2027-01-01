@@ -17,6 +17,14 @@ While parked, open Coordinates, choose Reset to defaults and select Confirm rese
 
 While parked, open Labels and use Previous or Next to select a mode. Enter up to 20 characters with the on-screen keyboard. Preview the label on the cluster and check clearance before choosing Save. Default restores the suggested text in the editor. Save it before switching modes. The vehicle mode determines the color even when the label changes.
 
+## Redline (experimental)
+
+The optional strip is a fixed visual reference. It cannot track temperature-dependent RPM limits or change the engine limiter. Start with it disabled. Check that the factory scale, needle, warnings and changing limits remain readable in each cluster view. Leave it off if they conflict.
+
+Select Redline in Layout Studio. Drag the strip near the 6,500 rpm mark, then use the arrow keys to fine-tune it. Copy the displayed values into the car manually. The simulator and car use the same geometry, but each stores its own settings. The shift light RPM setting is independent.
+
+While parked, open Redline and choose Preview strip. Position sets the center, width and thickness. Shape adjusts clockwise rotation, curve and edge softness. Negative curve bends upward. Endpoints moves each end relative to the strip before rotation. Color sets RGB and opacity. Step cycles through 1, 5 and 10 times the base increment. Green guide and Show factory are temporary comparisons. Preview ends after 30 seconds without adjustment, on leaving the tab or on loss of a valid stopped signal. Enable strip turns on the saved color with overlays. Restore defaults resets only this strip and disables it.
+
 ## Shift lights
 
 Open **Shift Lights** while parked. Lights start disabled. Preview sweep runs on the cluster for up to 30 seconds and ends on movement or loss of the parked signal. Check clearance around the factory displays before enabling the lights.

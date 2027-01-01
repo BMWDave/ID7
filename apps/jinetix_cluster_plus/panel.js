@@ -47,6 +47,12 @@ function shiftRaster(stage,p){
     parts.forEach(part=>cv.convex(part.points,part.color));
     return {x,y,w,h,pixels:Buffer.from(cv.d.buffer)};
 }
+function stripRaster(text,p){
+    const R=require('./redline'),img=R.raster(p,text==='guide');
+    if(!R.fits(img))return null;
+    img.pixels=Buffer.from(img.pixels.buffer);
+    return img;
+}
 function panel(onState,connect) {
     let socket,ready=false,buf=Buffer.alloc(0),seq=0,retry;
     const states=new Map(), wanted=new Map(), sent=new Map();
@@ -122,9 +128,9 @@ function panel(onState,connect) {
         for(const e of entries){
             // A preview and live value can be identical. Keep their lifetimes separate.
             const preview=!!(e.permit&&e.permit());
-            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color+':'+!!e.p.boostNumber+(id===7?JSON.stringify([e.p.width,e.p.shiftConfig]):''),prev=wanted.get(id);
+            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color+':'+!!e.p.boostNumber+(id===8?JSON.stringify(e.p):id===7?JSON.stringify([e.p.width,e.p.shiftConfig]):''),prev=wanted.get(id);
             if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
-            const img=id===7?shiftRaster(e.text,e.p):id===6?flapRaster(e.text,e.p):id===5?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
+            const img=id===8?stripRaster(e.text,e.p):id===7?shiftRaster(e.text,e.p):id===6?flapRaster(e.text,e.p):id===5?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
             if(!img){
                 blocked=true;
                 states.set(id,'Outside bounds');
@@ -142,4 +148,4 @@ function panel(onState,connect) {
     }
     return {update,close,state:id=>states.get(id)||(wanted.has(id)?'Connecting':'Idle')};
 }
-module.exports={panel,json,raster,boostRaster,flapRaster,shiftRaster};
+module.exports={panel,json,raster,boostRaster,flapRaster,shiftRaster,stripRaster};

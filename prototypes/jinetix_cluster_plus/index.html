@@ -16,7 +16,7 @@
 #calibration small{flex-basis:100%}
 #stage.adjusting,#stage.adjusting *{cursor:move}
 #stage.adjusting{border-color:#76bfff}
-</style>
+[hidden],#props label[hidden]{display:none!important}</style>
 <main>
 <header><i></i><h1>Cluster Plus</h1><small>JINETIX &nbsp; / &nbsp; LAYOUT STUDIO &nbsp; · &nbsp; SIMULATED DATA</small>
 <label class="file">Import layout<input hidden id="load" type="file" accept=".json"></label><button id="export">Export layout ↓</button></header>
@@ -46,6 +46,10 @@
 <label id="redlineOption" hidden>Shift light redline (RPM) <select id="redline"></select></label>
 <button id="sweep" hidden>Animate shift lights</button>
 <label id="boostOption" hidden><input type="checkbox" id="boostNumber"> Show boost value beside psi</label>
+<div id="stripOptions" hidden>
+<div class="row"><label><input type="checkbox" id="guideStrip"> Green alignment guide</label>
+<button id="resetStrip">Reset strip</button><small>Static reference · align by eye with the 6,500 RPM tick. Check factory warnings in the car.</small></div>
+<div id="stripFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:10px;margin:10px 0"></div></div>
 <div class="row" id="props"><label>Sample text<input id="sample" maxlength="22"></label><label>Alignment<select id="align"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></label><label>Panel X<input type="number" id="x" min="0" max="1920"></label><label>Panel Y<input type="number" id="y" min="0" max="720"></label><label>Size · px<input type="number" id="size" min="16" max="92"></label><label>Barlow weight<select id="weight"><option>400</option><option>500</option><option>600</option><option>700</option></select></label><label>Color<input type="color" id="color"></label><label>Visibility<select id="visible"><option value="1">Shown</option><option value="0">Hidden</option></select></label></div>
 </section>
 <p>Drag a readout or use arrow keys. Hold Shift for 10 px steps. Profiles save separately in this browser. Export JSON to keep a portable copy.</p>
@@ -59,6 +63,7 @@
 <button type="button" id="cancel">Cancel</button> <button type="submit">Apply coordinates</button>
 </form></dialog>
 </main>
+<script src="redline.js"></script>
 <script src="shift.js"></script>
 <script src="boost.js"></script>
 <script src="editor.js"></script>
