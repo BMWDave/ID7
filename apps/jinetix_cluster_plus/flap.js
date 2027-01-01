@@ -14,15 +14,16 @@ function decode(did,reply){
 }
 function create(link,emit,parked){
     let selected=null,stopped=false,timer,expiry,conditionSupported=true;
+    let flag=null,nextCondition=0,lastState=null;
     const online=()=>!stopped&&link.available&&!link.parked;
     async function read(did){
         if(!online())return null;
         const bytes=[did>>8,did&255];
-        return link.physical(0x12,0x22,bytes,850,b=>
+        return link.physical(0x12,0x22,bytes,did===condition?200:850,b=>
             (b[0]===0x62&&b[1]===bytes[0]&&b[2]===bytes[1])||(b[0]===0x7f&&b[1]===0x22));
     }
     async function poll(){
-        let result=null,reason='No reply',delay=1000,flag=null;
+        let result=null,reason='No reply',delay=1000;
         try{
             if(!online()){selected=null;reason='Link offline';}
             else{
@@ -40,20 +41,34 @@ function create(link,emit,parked){
                     if(result.pct!==0)break;
                 }
                 if(!result||result.pct===0){delay=reason==='Unsupported'?60000:5000;selected=null;}
-                // The condition flag's polarity is unverified. Show it only in diagnostics.
-                if(parked()&&conditionSupported&&online()){
-                    const b=await read(condition);
-                    if(b&&b[0]===0x7f&&b[2]===0x31)conditionSupported=false;
-                    if(b&&b[0]===0x62&&b.length===4&&b[3]<=1)flag=b[3];
-                }
             }
         }catch(e){reason='Read error';delay=5000;result=null;}
         if(stopped)return;
         if(!online()){result=null;reason='Link offline';flag=null;}
         clearTimeout(expiry);
-        emit(result&&result.state,result&&result.raw,reason,flag);
-        if(result&&result.state)expiry=setTimeout(()=>emit(null,null,'Stale'),3500);
-        timer=setTimeout(poll,delay);
+        const state=result&&result.state;
+        const started=Date.now();
+        if(!state||state!==lastState||!parked())flag=null;
+        lastState=state;
+        emit(state,result&&result.raw,reason,flag);
+        if(stopped)return;
+        if(state){
+            delay=250;
+            expiry=setTimeout(()=>emit(null,null,'Stale'),3500);
+            // Publish duty cycle first. Keep optional diagnostics serialized and bounded.
+            if(conditionSupported&&parked()&&started>=nextCondition){
+                nextCondition=started+1000;
+                let b;
+                try{b=await read(condition);}catch(e){b=null;}
+                if(stopped)return;
+                if(b&&b[0]===0x7f&&b[2]===0x31)conditionSupported=false;
+                flag=b&&b[0]===0x62&&b.length===4&&b[3]<=1?b[3]:null;
+                if(online()&&parked()&&Date.now()-started<delay)
+                    emit(state,result.raw,reason,flag);
+                else flag=null;
+            }
+        }
+        if(!stopped)timer=setTimeout(poll,Math.max(0,delay-(Date.now()-started)));
     }
     poll();
     return {stop(){stopped=true;clearTimeout(timer);clearTimeout(expiry);}};

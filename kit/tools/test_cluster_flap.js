@@ -33,11 +33,28 @@ async function test(){
     }};
     let reader;
     const values=await new Promise(resolve=>{
-        reader=F.create(link,(...r)=>resolve(r),()=>true);
+        reader=F.create(link,(...r)=>{if(r[3]!=null)resolve(r);},()=>true);
     });
     reader.stop();
     assert.deepEqual(requests,['64fd','651e','4a65']);
     assert.equal(values[0],'OPEN');assert.equal(values[1],'651E 10%');assert.equal(values[3],0);
+    // A slow condition reply must not hold back the first frame.
+    const frames=[];
+    let release,reads=0;
+    const slow={...link,physical:async(ecu,sid,data,ms)=>{
+        if(data[0]===74){
+            assert(ms<250);
+            return new Promise(resolve=>{release=resolve;});
+        }
+        return ++reads===1?[98,100,253,3,232]:[98,100,253,35,40];
+    }};
+    reader=F.create(slow,(...args)=>frames.push(args),()=>true);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(frames.map(f=>f[0]),['OPEN']);
+    release([98,74,101,1]);
+    await new Promise(resolve=>setTimeout(resolve,400));
+    reader.stop();
+    assert.deepEqual(frames.map(f=>[f[0],f[3]]),[['OPEN',null],['OPEN',1],['CLOSED',null]]);
     let emitted=false;
     reader=F.create(link,()=>{emitted=true;},()=>false);
     reader.stop();await new Promise(resolve=>setImmediate(resolve));assert(!emitted);
