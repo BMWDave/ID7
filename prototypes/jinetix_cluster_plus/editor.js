@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), app = 'jinetix_cluster_plus';
-const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap'};
+const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap',shift:'Shift lights'};
 const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
@@ -19,13 +19,15 @@ function defaults() {
         coolant:{...item('C: 196°F',0,686,17),x:1834,align:'left'},
         oil:{...item('O: 214°F',0,686,17),x:1757,align:'left'},
         boost:{...item('14.2 PSI',0,254,20),x:396,align:'left'},
-        flap:{...item('OPEN',0,440,26),x:285,align:'left'}
+        flap:{...item('OPEN',0,440,26),x:285,align:'left'},
+        shift:{...item('6500',816,143,46,false),redline:6500}
     };
     return {
         mode:item('SPORT+',816,603,36),
         ethanol:item('E40 (38)',346,562,39),
         coolant:item('C: 196°F',1255,563,26), oil:item('O: 214°F',1255,606,26),
-        boost:item('14.2 PSI',816,215,20,false),flap:{...item('OPEN',0,243,26,false),x:279,align:'left'}
+        boost:item('14.2 PSI',816,215,20,false),flap:{...item('OPEN',0,243,26,false),x:279,align:'left'},
+        shift:{...item('6500',816,143,46,false),redline:6500}
     };
 }
 function validate(data) {
@@ -33,7 +35,9 @@ function validate(data) {
     const out=defaults();
     for(const id of Object.keys(out)) {
         const w=data.widgets[id];
-        if(id==='flap'&&!w)continue;
+        if((id==='flap'||id==='shift')&&!w)continue;
+        if(id==='shift'&&w&&Number.isInteger(w.redline)&&w.redline>=4500&&w.redline<=7500&&w.redline%100===0)
+            out.shift.redline=w.redline;
         if(id==='boost'&&w)out.boost.boostNumber=w.boostNumber===true;
         if(data.width===1632 && w && Number.isInteger(w.x)) w.x=Math.round(w.x*1920/1632);
         if(![1632,1920].includes(data.width)||data.height!==720) throw Error('Unexpected canvas size.');
@@ -85,16 +89,36 @@ function dialArt() {
     art+=label(550,693,'10:42',26)+label(1082,693,'+72°F',26);
     $('base').innerHTML=art;
 }
+let animation,phase=0;
+function stopAnimation(){
+    clearInterval(animation);animation=null;phase=0;
+    $('sweep').textContent='Animate shift lights';
+}
+$('sweep').onclick=()=>{
+    if(animation){stopAnimation();render();return;}
+    const start=Date.now();
+    phase=1;$('sweep').textContent='Stop animation';render();
+    animation=setInterval(()=>{
+        const next=shiftPreview(Date.now()-start);
+        if(phase!==next){phase=next;render();}
+    },100);
+};
 function render() {
     const clean=$('preview').checked;
     $('marks').style.display=clean||!$('guides').checked?'none':'';
     $('widgets').replaceChildren();
     const warnings=[],boxes=[];
     for(const [id,w] of Object.entries(layout)){
-        if(!w.visible)continue;
+        if(!w.visible&&!(id==='shift'&&phase))continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        if(id==='flap'){
+        if(id==='shift'){
+            const meter=shiftLights(phase||shiftStage(Number(w.sample),w.redline),w);
+            g.setAttribute('transform','translate('+meter.x+' '+meter.y+')');
+            g.append(el('rect',{width:meter.w,height:meter.h,fill:'transparent'}));
+            for(const part of meter.parts)g.append(el('polygon',{points:part.points.join(' '),fill:part.color}));
+            $('widgets').append(g);
+        }else if(id==='flap'){
             const state=w.sample.trim().toUpperCase();
             if(!['OPEN','CLOSED'].includes(state)){warnings.push('Use OPEN or CLOSED for exhaust flap');continue;}
             const width=Math.round(w.size*174/82),x=w.align==='left'?0:w.align==='right'?-width:-width/2;
@@ -130,8 +154,16 @@ function render() {
     $('note').textContent=warnings.join(' · ')||'Native indicators and warnings require in-car verification.';
     $('undo').disabled=!histories[profile].length;
 }
+for(let rpm=4500;rpm<=7500;rpm+=100)$('redline').add(new Option(String(rpm),String(rpm)));
+$('redline').onchange=()=>{
+    remember();layout.shift.redline=Number($('redline').value);render();save();
+};
 $('boostNumber').onchange=()=>{remember();layout.boost.boostNumber=$('boostNumber').checked;render();save();};
 function controls(){
+    if(selected!=='shift'&&animation)stopAnimation();
+    $('redlineOption').hidden=selected!=='shift';
+    $('redline').value=layout.shift.redline;
+    $('sweep').hidden=selected!=='shift';
     $('boostOption').hidden=selected!=='boost';
     $('boostNumber').checked=!!layout.boost.boostNumber;
     for(const k of fields)$(k).value=k==='visible'?Number(layout[selected][k]):layout[selected][k];
@@ -139,7 +171,7 @@ function controls(){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({shift:'Enter sample RPM or animate the sweep. The simulator redline is saved with this profile.',flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
 // Apply adjustments in panel coordinates, outside the original reference crop.
@@ -197,6 +229,7 @@ $('alignPhoto').onclick=()=>editPhoto(!adjusting());
 $('donePhoto').onclick=()=>editPhoto(false);
 $('resetPhoto').onclick=()=>{calibration={...initial};applyPhoto();};
 function switchProfile(){
+    stopAnimation();
     profile=$('profile').value;
     histories[profile]=histories[profile]||[];
     layout=defaults();$('msg').textContent='';

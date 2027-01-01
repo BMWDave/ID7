@@ -1,14 +1,16 @@
 'use strict';
 const L=require('./layout');
+const {shiftStage,shiftPreview,shiftConfig}=require('./shift');
 const vehicle='de.bmw.infotainment.vehicle.';
 function create(ctx,makePanel,makeFuel) {
     const {settings,log,signals}=ctx;
     let saved=L.read(ctx.dataDir), running=!!settings.get('autoOverlay'), panic=false;
-    let screen=false,zeroUntil=0,sample=null,expiry,previewTimer,output;
+    let screen=false,zeroUntil=0,sample=null,expiry,previewTimer,sweep,output;
     let status='Idle',blocked=false;
     const values={},subs={},raw={};
     const labels=require('./labels').open(ctx.dataDir);
     const currentMode=()=>L.driveMode(raw[0]);
+    let lightOptions=shiftConfig(settings.get('shiftOptions'));
     let fuel, fuelStarted=false,pressure,flap;
     function diagnosticsLink(){
         if(!fuel)fuel=(makeFuel||require('./fuel').create)(ctx,updateFuel);
@@ -29,19 +31,25 @@ function create(ctx,makePanel,makeFuel) {
     }
     function diagnostics(){
         return L.items.map((a,i)=>{
-            const sub=subs[i===0?'mode':i===2||i===3?'temp':i], enabled=saved[i].enabled;
+            const sub=subs[i===6?'rpm':i===0?'mode':i===2||i===3?'temp':i], enabled=saved[i].enabled;
             const preview=sample&&sample.id===i+1&&parked();
             const signal=!enabled?'Disabled':panic?'Paused':!running?'Stopped':
-                !sub?'Inactive':sub.error?'Signal error':sub.stale?'Stale':values[i]?'Receiving':
+                !sub?'Inactive':sub.error?'Signal error':sub.stale?'Stale':(values[i]||(i===6&&raw[6]!=null))?'Receiving':
                 sub.status|| (sub.last?'Invalid value':sub.proxy&&!sub.proxy.available?'Unavailable':'Waiting');
             const active=preview||signal==='Receiving';
             const layer=active&&output&&output.state?output.state(i+1):'—';
             return {signal,raw:enabled&&running&&raw[i]!=null?String(raw[i]).slice(0,16):'—',
-                value:signal==='Receiving'?values[i]:'—',layer:preview?'Sample · '+layer:layer};
+                value:signal==='Receiving'?(i===6?(values[i]?'Stage '+values[i]:'Below range'):values[i]):'—',layer:preview?'Sample · '+layer:layer};
         });
     }
     function parked(){return screen&&!panic&&Date.now()<zeroUntil;}
-    function stopPreview(){clearTimeout(previewTimer);sample=null;}
+    function stopPreview(){clearTimeout(previewTimer);clearInterval(sweep);sample=null;}
+    function setLights(n){
+        const target=Number(settings.get('shiftRpm'))||6500;
+        raw[6]=Number.isInteger(n)&&n>=0&&n<65535?n/4:null;
+        const next=shiftStage(raw[6],target,lightOptions);
+        if(next!==values[6]){values[6]=next;paint();}
+    }
     function paint(){
         const entries=[];
         if(!panic&&running)for(const k of Object.keys(values)){
@@ -51,10 +59,11 @@ function create(ctx,makePanel,makeFuel) {
         }
         if(sample&&parked())entries.push(Object.assign({},sample));
         for(const e of entries)if(e.id===5)e.p=Object.assign({},e.p,{boostNumber:!!settings.get('boostNumber')});
+        for(const e of entries)if(e.id===7)e.p=Object.assign({},e.p,{shiftConfig:lightOptions});
         blocked=false;
         if(!entries.length){
             if(output)output.close();
-            status=panic?'Paused':!running?'Off':saved.some(p=>p.enabled)?'Waiting for live readings':'Enable a readout';
+            status=panic?'Paused':!running?'Off':saved[6].enabled&&raw[6]!=null?'Below shift range':saved.some(p=>p.enabled)?'Waiting for live readings':'Enable a readout';
             return;
         }
         if(!output)output=(makePanel||require('./panel').panel)(s=>{status=s;});
@@ -66,8 +75,9 @@ function create(ctx,makePanel,makeFuel) {
             if(old){delete subs[key];clearTimeout(old.timer);old.promise.then(s=>s.shutdown()).catch(()=>{});stale();}
             return;
         }
+        if(subs[key]&&subs[key].pollMs!==pollMs)watch(key,false,null,null,null,null,stale);
         if(subs[key])return;
-        const sub=subs[key]={};
+        const sub=subs[key]={pollMs};
         sub.promise=signals.watch(iface,'1',{[field]:v=>{
             if(subs[key]!==sub)return;
             clearTimeout(sub.timer);
@@ -121,8 +131,16 @@ function create(ctx,makePanel,makeFuel) {
         }
         watch('sport',boost,'de.bmw.infotainment.drivingexcitement.FES','statusSwitchDriveDynamicSport2',
             v=>pressure.sport(v),500,()=>{});
-        watch('rpm',boost,vehicle+'CDS','statusEngineSpeed2',
-            v=>pressure.rpm(v.actualValueRPMEngineCrankshaft),1000,()=>{if(pressure)pressure.rpm(null);});
+        const lights=live&&saved[6].enabled;
+        watch('rpm',boost||lights,vehicle+'CDS','statusEngineSpeed2',v=>{
+            const n=v.actualValueRPMEngineCrankshaft;
+            if(pressure)pressure.rpm(n);
+            if(saved[6].enabled)setLights(n);
+        },lights?200:1000,()=>{
+            if(pressure)pressure.rpm(null);
+            delete raw[6];delete values[6];
+        });
+        if(!lights){delete raw[6];delete values[6];}
         if(!boost&&pressure){
             pressure.stop();pressure=null;
             delete values[4];delete raw[4];delete subs[4];
@@ -148,6 +166,8 @@ function create(ctx,makePanel,makeFuel) {
     }
     settings.onChange(k=>{
         // Startup preference is read only when the app starts.
+        if(k==='shiftOptions')lightOptions=shiftConfig(settings.get(k));
+        if((k==='shiftRpm'||k==='shiftOptions')&&raw[6]!=null)setLights(raw[6]*4);
         if(k==='temperature')watch('temp',false,null,null,null,null,()=>{delete values[2];delete values[3];delete raw[2];delete raw[3];});
         sync();
     });
@@ -175,6 +195,15 @@ function create(ctx,makePanel,makeFuel) {
             const trial={id:i+1,text:i===0?(text||labels.get(source)):L.items[i][2],
                 color:i===0?L.modeColor(source):undefined,p,permit:()=>sample===trial&&parked()};
             sample=trial;
+            if(i===6){
+                const start=Date.now();
+                trial.text=1;
+                sweep=setInterval(()=>{
+                    if(!parked()||sample!==trial){stopPreview();paint();return;}
+                    const stage=shiftPreview(Date.now()-start,lightOptions);
+                    if(stage!==trial.text){trial.text=stage;paint();}
+                },100);
+            }
             previewTimer=setTimeout(()=>{stopPreview();paint();},30000);
             paint();
         },

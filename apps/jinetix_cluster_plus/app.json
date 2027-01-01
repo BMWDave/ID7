@@ -1,6 +1,6 @@
 {
-  "id":"jinetix_cluster_plus", "version":"0.6.1", "vendor":"Jinetix", "loggingId":"BD02",
-  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, engine temperatures, exhaust flap, boost, MHD ethanol.",
+  "id":"jinetix_cluster_plus", "version":"0.7.0", "vendor":"Jinetix", "loggingId":"BD02",
+  "title":"Cluster Plus", "description":"Experimental KOMBI4 overlay positioning and drive mode, shift lights, engine temperatures, exhaust flap, boost, MHD ethanol.",
   "iconGlyph":"jinetix-cluster-plus", "mguHmi":["ID7"], "autostart":true,
   "requires":{"cluster-render":"0.11.10","idrive7-renderd":"2.1.18","mgu-inputgate":"1.1.0"},
   "signals":{
@@ -10,16 +10,17 @@
     },
     "de.bmw.infotainment.vehicle.Vehicle2":{"statusCarSpeed2":"rs"},
     "de.bmw.infotainment.drivingexcitement.FES":{"_optional":"Drive mode and boost","statusSwitchDriveDynamicSport2":"rs","statusFESVehicleDynamicSwitchHMI":"rs"},
-    "de.bmw.infotainment.vehicle.CDS":{"_optional":"Temperatures and boost fallback","statusEngineSpeed2":"rs","statusEngineTemperature":"rs"}
+    "de.bmw.infotainment.vehicle.CDS":{"_optional":"Temperatures, shift lights and boost fallback","statusEngineSpeed2":"rs","statusEngineTemperature":"rs"}
   },
   "screens":[{"name":"MAIN","kind":"canvas","title":"Cluster Plus","buttons":[
-    ["LABELS","Mode labels"],["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
-    ["ALIGN","Change alignment"],["STEP","Change step"],["PREVIEW","Preview"],["DIAG","Diagnostics"],["LIST","Coordinates"],
+    ["SHIFT","Shift lights"],["LABELS","Mode labels"],["NEXT","Next readout"],["LEFT","Left"],["RIGHT","Right"],["UP","Up"],["DOWN","Down"],
+    ["ALIGN","Change alignment"],["STEP","Change step"],["PREVIEW","Preview"],["DIAG","Diagnostics"],["LIST","Coordinates"],["RESET_LAYOUT","Reset to defaults"],
     ["SMALL","Smaller"],["BIG","Larger"],["ENABLE","Toggle readout"],["RUN","Start / stop"],["BTN_SETTINGS","Settings"]
   ]}],
   "settings":[
     {"key":"autoOverlay","label":"Start overlays with vehicle","type":"bool","default":false},
     {"key":"boostNumber","label":"Show boost value beside psi","type":"bool","default":false},
+    {"key":"shiftRpm","label":"Shift lights · redline RPM","type":"choice","default":"6500","options":[["4500","4500 rpm"],["4600","4600 rpm"],["4700","4700 rpm"],["4800","4800 rpm"],["4900","4900 rpm"],["5000","5000 rpm"],["5100","5100 rpm"],["5200","5200 rpm"],["5300","5300 rpm"],["5400","5400 rpm"],["5500","5500 rpm"],["5600","5600 rpm"],["5700","5700 rpm"],["5800","5800 rpm"],["5900","5900 rpm"],["6000","6000 rpm"],["6100","6100 rpm"],["6200","6200 rpm"],["6300","6300 rpm"],["6400","6400 rpm"],["6500","6500 rpm"],["6600","6600 rpm"],["6700","6700 rpm"],["6800","6800 rpm"],["6900","6900 rpm"],["7000","7000 rpm"],["7100","7100 rpm"],["7200","7200 rpm"],["7300","7300 rpm"],["7400","7400 rpm"],["7500","7500 rpm"]]},
     {"key":"temperature","label":"Temperature unit","type":"choice","default":"F","options":[["F","Fahrenheit"],["C","Celsius"]]}
   ]
 }

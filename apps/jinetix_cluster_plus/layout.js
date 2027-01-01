@@ -8,7 +8,8 @@ const items = [
     ['coolant','Coolant','C: 196°F',1834,686,17,'left'],
     ['oil','Oil','O: 214°F',1757,686,17,'left'],
     ['boost','Boost','14.2 PSI',396,254,20,'left'],
-    ['flap','Exhaust flap','OPEN',285,440,26,'left']
+    ['flap','Exhaust flap','OPEN',285,440,26,'left'],
+    ['shift','Shift lights','9',960,143,46,'center']
 ];
 function defaults() {
     return items.map(a => ({x:a[3], y:a[4], size:a[5], enabled:false,align:a[6]||'center'}));
@@ -20,6 +21,8 @@ function valid(p) {
 function read(dir) {
     try {
         const data=JSON.parse(fs.readFileSync(path.join(dir,'panel-v1.json'),'utf8'));
+        if(data.shift===undefined)data.shift=defaults()[6];
+        if(data.shift&&(!Number.isInteger(data.shift.width)||data.shift.width<96||data.shift.width>450))delete data.shift.width;
         if(data.flap===undefined)data.flap=defaults()[5];
         if(items.every(a=>valid(data[a[0]]))){
             const b=data.boost;

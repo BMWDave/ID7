@@ -7,7 +7,8 @@ require('./kit/mgu').run({
         const G=require('./kit/gauges'), service=ctx.background||create(ctx);
         const draft=service.saved.map(p=>Object.assign({},p));
         let i=0,step=1,page=0,message='',last='',shown=false;
-        const tabs=['Position','Coordinates','Diagnostics','Labels'];
+        const tabs=['Position','Coordinates','Diagnostics','Labels','Shift Lights'];
+        const shiftTab=require('./shift-tab').create(service,ctx.settings,draft);
         const labels=require('./labels');
         let index=0,edit='',note='';
         const mode=()=>labels.modes[index];
@@ -35,10 +36,35 @@ require('./kit/mgu').run({
             if(key==='DELETE')edit=edit.slice(0,-1);
             if(key.indexOf('CHAR_')===0&&edit.length<20)edit+=labels.keys[Number(key.slice(5))];
         }
+        let resetUntil=0,resetNote='';
+        function resetLayout(){
+            if(page!==1||!service.parked()){resetUntil=0;return;}
+            if(Date.now()>=resetUntil){
+                resetUntil=Date.now()+6000;
+                resetNote='';
+                return;
+            }
+            resetUntil=0;
+            const points=L.defaults();
+            points.forEach((p,j)=>{p.enabled=service.saved[j].enabled;});
+            try{
+                if(!service.save(points))return;
+                points.forEach((p,j)=>{draft[j]=p;});
+                resetNote='Default layout saved';
+                message=resetNote;
+            }catch(e){resetNote='Could not save layout';}
+        }
         function act(key){
+            if(key==='RESET_LAYOUT'){resetLayout();return draw(true);}
+            resetUntil=0;resetNote='';
+            if(key==='SHIFT'||(page===4&&['LIST','DIAG','LABELS'].includes(key))){
+                shiftTab.leave();service.cancel();
+                if(key==='SHIFT'){page=page===4?0:4;return draw(true);}
+            }
             if(key==='LIST')page=page===1?0:1;
             else if(key==='DIAG')page=page===2?0:2;
             else if(key==='LABELS'){service.cancel();page=page===3?0:3;if(page===3)loadLabel();}
+            else if(page===4){shiftTab.change(key);return draw(true);}
             else if(page===3){editLabel(key);return draw(true);}
             else if(page)return;
             else if(!service.parked())return;
@@ -54,6 +80,7 @@ require('./kit/mgu').run({
                 const move={LEFT:['x',-1],RIGHT:['x',1],UP:['y',-1],DOWN:['y',1],SMALL:['size',-1],BIG:['size',1]}[key];
                 if(move){
                     L.nudge(p,move[0],move[1]*step);
+                    if(i===6&&move[0]==='size')delete p.width;
                 }
                 if(key==='ALIGN')p.align={center:'left',left:'right',right:'center'}[p.align];
                 if(move||toggle||key==='ALIGN'){
@@ -72,7 +99,10 @@ require('./kit/mgu').run({
         }
         async function draw(force){
             const idle=!service.parked(),rows=service.diagnostics();
-            const state=[idle,service.status,service.previewing,service.running,page,ctx.settings.get('autoOverlay'),
+            if(idle||page!==1){resetUntil=0;resetNote='';}
+            const confirming=Date.now()<resetUntil;
+            if(idle)shiftTab.leave();
+            const state=[shiftTab.armed(),ctx.settings.get('shiftRpm'),confirming,idle,service.status,service.previewing,service.running,page,ctx.settings.get('autoOverlay'),
                 JSON.stringify(rows)].join('/');
             if(!force&&state===last)return 250;
             last=state;
@@ -82,6 +112,8 @@ require('./kit/mgu').run({
             if(idle){
                 text('Positioning locked',52,155,44);
                 text('Park the vehicle and wait for a valid zero-speed signal.',52,218,28,t.dim);
+            }else if(page===4){
+                shiftTab.draw(text,button,t);
             }else if(page===3){
                 button('PREV','Previous',40,80,190);
                 text(mode(),256,121,29,t.dim);
@@ -114,7 +146,10 @@ require('./kit/mgu').run({
                     const p=draft[j],y=134+j*41;
                     [a[1],p.x,p.y,p.size,p.align,p.enabled?'Enabled':'Off'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
                 });
-                text('1920 × 720   ·   X follows alignment   ·   '+(JSON.stringify(draft)===JSON.stringify(service.saved)?'Saved':'Unsaved changes'),62,478,23,t.accent);
+                text(confirming?'Reset all positions, sizes and alignments?':
+                    resetNote||'1920 × 720   ·   X follows alignment',62,430,25,t.accent);
+                text('Enabled readouts, custom labels and settings stay unchanged.',62,474,22,t.dim);
+                button('RESET_LAYOUT',confirming?'Confirm reset':'Reset to defaults',1160,409,380,confirming);
             }else{
                 const p=draft[i];
                 text(L.items[i][1],48,111,42);
@@ -150,14 +185,15 @@ require('./kit/mgu').run({
         }
         ctx.onTab(n=>{
             if(n<0||n>=tabs.length||n===page)return;
-            if(page===3)service.cancel();
+            if(page===4)shiftTab.leave();
+            if(page===3||page===4)service.cancel();
             page=n;
             if(page===3)loadLabel();
             if(page!==3&&service.previewing&&page!==0)service.cancel();
             return draw(true);
         });
         ctx.spec.screens[0].buttons.forEach(b=>{if(b[0]!=='BTN_SETTINGS'){ctx.hideButton(b[0]);ctx.ui.onClick(b[0],()=>act(b[0]));}});
-        ctx.ui.onVisible((name,on)=>{if(name==='MAIN'){shown=on;service.show(on);last='';}});
+        ctx.ui.onVisible((name,on)=>{if(name==='MAIN'){shown=on;resetUntil=0;shiftTab.leave();service.show(on);last='';}});
         ctx.onLayout(()=>{last='';});
         ctx.loop('MAIN',2,()=>{if(!shown){shown=true;service.show(true);}return draw(false);});
     }

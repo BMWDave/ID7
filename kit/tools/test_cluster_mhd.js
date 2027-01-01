@@ -13,10 +13,10 @@ assert.equal(L.ethanol(0,255),'E0');
 const glyphs=load('kit/fonts/barlow.json').sizes[0].glyphs;
 assert(glyphs[40]&&glyphs[41]);
 for(const value of [0,38,88,99,100])assert(P.raster(L.ethanol(value,value),points[1]));
-assert.deepEqual(L.items.map(a=>a[0]),['mode','ethanol','coolant','oil','boost','flap']);
+assert.deepEqual(L.items.map(a=>a[0]),['mode','ethanol','coolant','oil','boost','flap','shift']);
 assert.deepEqual(points.map(p=>[p.x,p.y,p.size,p.align]),[
     [279,390,24,'left'],[67,678,20,'left'],[1834,686,17,'left'],
-    [1757,686,17,'left'],[396,254,20,'left'],[285,440,26,'left']
+    [1757,686,17,'left'],[396,254,20,'left'],[285,440,26,'left'],[960,143,46,'center']
 ]);
 for(let i=0;i<4;i++)assert(P.raster(L.items[i][2],points[i]));
 for(const [name,color] of [['SPORT INDIVIDUAL','#ff4144'],['COMFORT PLUS','#ffcf40'],['ECO PRO INDIVIDUAL','#32aaff'],['ADAPTIVE','#f4f7fb']])

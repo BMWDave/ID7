@@ -9,9 +9,25 @@ A Jinetix positioning tool for the KOMBI4 panel. Requires Cluster renderer 0.11.
 3. Adjustments save automatically. Photograph Coordinates while parked. The origin is the upper left, with positive X right and positive Y down. Use Align to cycle between center, left and right for each readout. X anchors the selected edge or center on the 1920 × 720 panel. Y stays centered.
 4. Run `npm run cluster` on the Mac, open [Layout Studio](http://127.0.0.1:7318/), select the matching profile and click Car coordinates. Enter the rows from the photo, apply and export the layout. Changes on the Mac do not automatically update the vehicle.
 
+## Reset the layout
+
+While parked, open Coordinates, choose Reset to defaults and select Confirm reset within six seconds. The app saves the current version’s default positions, sizes and alignments for all readouts. Enabled readouts, custom labels and other settings stay unchanged.
+
 ## Drive mode labels
 
 While parked, open Labels and use Previous or Next to select a mode. Enter up to 20 characters with the on-screen keyboard. Preview the label on the cluster and check clearance before choosing Save. Default restores the suggested text in the editor. Save it before switching modes. The vehicle mode determines the color even when the label changes.
+
+## Shift lights
+
+Open **Shift Lights** while parked. Lights start disabled. Preview sweep runs on the cluster for up to 30 seconds and ends on movement or loss of the parked signal. Check clearance around the factory displays before enabling the lights.
+
+- **RPM points** lets you select each of eight pairs and adjust its threshold in 50 rpm steps. Space all pairs replaces custom spacing. Adjusting the redline (4500–7500 rpm in steps of 100) moves the sequence together.
+- **Behavior** controls direction, warning pair count, colors, the final bar and preview speed. Live output always follows engine speed.
+- **Position** adjusts X, Y, width, height and alignment. Step cycles between 1, 5 and 10 pixels. Restore defaults resets only the shift light configuration and placement, preserving enablement.
+
+The default sweep starts at 5300 rpm with six amber pairs, followed by two red pairs at 6200 and 6350 rpm and a solid red bar at 6500 rpm. This setting is independent of the engine limiter. Invalid or stale readings clear the lights. Display latency depends on the head unit. Use the factory tachometer for driving decisions.
+
+In Layout Studio, select Shift lights and choose Animate shift lights. For a static preview, set Visibility to Shown and enter sample RPM.
 
 ## Live display
 
