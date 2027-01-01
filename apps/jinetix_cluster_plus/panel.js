@@ -128,9 +128,9 @@ function panel(onState,connect) {
         for(const e of entries){
             // A preview and live value can be identical. Keep their lifetimes separate.
             const preview=!!(e.permit&&e.permit());
-            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color+':'+!!e.p.boostNumber+(id===8?JSON.stringify(e.p):id===7?JSON.stringify([e.p.width,e.p.shiftConfig]):''),prev=wanted.get(id);
+            const id=e.id,key=e.text+'@'+e.p.size+':'+preview+':'+e.p.align+':'+e.color+':'+!!e.p.boostNumber+((id===8||id===9)?JSON.stringify(e.p):id===7?JSON.stringify([e.p.width,e.p.shiftConfig]):''),prev=wanted.get(id);
             if(prev&&prev.key===key&&prev.cx===e.p.x&&prev.cy===e.p.y){prev.permit=e.permit;keep.add(id);continue;}
-            const img=id===8?stripRaster(e.text,e.p):id===7?shiftRaster(e.text,e.p):id===6?flapRaster(e.text,e.p):id===5?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
+            const img=(id===8||id===9)?stripRaster(e.text,e.p):id===7?shiftRaster(e.text,e.p):id===6?flapRaster(e.text,e.p):id===5?boostRaster(e.text,e.p):raster(e.text,e.p,e.color);
             if(!img){
                 blocked=true;
                 states.set(id,'Outside bounds');

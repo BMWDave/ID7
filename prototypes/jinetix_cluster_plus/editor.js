@@ -1,7 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const stage = $('stage'), app = 'jinetix_cluster_plus';
-const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap',shift:'Shift lights',strip:'Redline'};
+const names = {mode:'Drive mode', ethanol:'Ethanol', coolant:'Coolant', oil:'Oil', boost:'Boost',flap:'Exhaust flap',shift:'Shift lights',strip:'Redline A',stripB:'Redline B'};
+const isStrip=id=>id==='strip'||id==='stripB';
 const fields = ['sample','align','x','y','size','weight','color','visible'];
 const photos = {}, histories = {};
 let profile, layout, selected = 'mode', drag;
@@ -20,6 +21,7 @@ function defaults() {
         oil:{...item('O: 214°F',0,686,17),x:1757,align:'left'},
         boost:{...item('14.2 PSI',0,254,20),x:396,align:'left'},
         flap:{...item('OPEN',0,440,26),x:285,align:'left'},
+        stripB:{...item('Strip B',0,0,16,false),...Redline.segment(1)},
         strip:{...item('Strip',0,0,16,false),...Redline.config()},
         shift:{...item('6500',816,143,46,false),redline:6500}
     };
@@ -28,6 +30,7 @@ function defaults() {
         ethanol:item('E40 (38)',346,562,39),
         coolant:item('C: 196°F',1255,563,26), oil:item('O: 214°F',1255,606,26),
         boost:item('14.2 PSI',816,215,20,false),flap:{...item('OPEN',0,243,26,false),x:279,align:'left'},
+        stripB:{...item('Strip B',0,0,16,false),...Redline.segment(1)},
         strip:{...item('Strip',0,0,16,false),...Redline.config()},
         shift:{...item('6500',816,143,46,false),redline:6500}
     };
@@ -37,8 +40,8 @@ function validate(data) {
     const out=defaults();
     for(const id of Object.keys(out)) {
         const w=data.widgets[id];
-        if(id==='strip'){
-            if(w)Object.assign(out.strip,Redline.config(w),{visible:w.visible===true});
+        if(isStrip(id)){
+            if(w)Object.assign(out[id],Redline.segment(id==='stripB'?1:0,w),{visible:w.visible===true});
             continue;
         }
         if((id==='flap'||id==='shift')&&!w)continue;
@@ -109,18 +112,92 @@ $('sweep').onclick=()=>{
         if(phase!==next){phase=next;render();}
     },100);
 };
+let zoom=1,focusId='',factory=false;
+function frameSelection(force=false){
+    const factor=adjusting()?1:zoom;
+    const key=[selected,profile,factor].join('/');
+    if(!force&&focusId===key)return;
+    focusId=key;
+    const compact=factor>1&&isStrip(selected);
+    const w=1920/factor,h=(compact?420:720)/factor,p=layout[selected];
+    stage.style.aspectRatio=w+' / '+h;
+    const x=Math.min(1920-w,Math.max(0,p.x-w/2)),y=Math.min(720-h,Math.max(0,p.y-h/2));
+    stage.setAttribute('viewBox',[x,y,w,h].join(' '));
+    for(const b of $('zoom').children)b.classList.toggle('active',+b.dataset.z===factor);
+}
+for(const b of $('zoom').children)b.onclick=()=>{
+    if(adjusting())editPhoto(false);
+    zoom=+b.dataset.z;frameSelection(true);stage.focus({preventScroll:true});
+};
+$('compare').onclick=()=>{factory=!factory;render();};
+$('both').onclick=()=>{
+    remember();layout.strip.visible=layout.stripB.visible=true;factory=false;controls();save();
+};
+for(const [label,symbol,dx,dy] of [['Left','←',-1,0],['Up','↑',0,-1],['Down','↓',0,1],['Right','→',1,0]]){
+    const b=document.createElement('button');b.textContent=symbol;b.setAttribute('aria-label','Move '+label.toLowerCase());
+    b.onclick=()=>{
+        const w=layout[selected],step=+$('step').value;
+        remember();move(w.x+dx*step,w.y+dy*step);save();
+    };
+    $('step').parentElement.append(b);
+}
+function samples(){
+    const box=$('test'),w=layout[selected];
+    box.replaceChildren();
+    const preset={mode:['SPORT+','SPORT (I)','COMFORT','ECO PRO'],flap:['OPEN','CLOSED'],ethanol:['E40','E40 (38)','E100 (100)']}[selected];
+    if(preset)for(const value of preset){
+        const b=document.createElement('button');b.textContent=value;
+        b.classList.toggle('active',w.sample===value);
+        b.onclick=()=>{remember();w.visible=true;w.sample=value;controls();save();};
+        box.append(b);
+    }
+    if(selected==='boost'||selected==='shift'){
+        const rpm=selected==='shift',slider=document.createElement('input'),out=document.createElement('output');
+        Object.assign(slider,{type:'range',min:0,max:rpm?8000:30,step:rpm?50:0.1,value:parseFloat(w.sample)||0});
+        slider.setAttribute('aria-label',rpm?'Test RPM':'Test boost');
+        const update=()=>{out.textContent=slider.value+(rpm?' rpm':' psi');};
+        let started=false;
+        slider.oninput=()=>{
+            if(!started){remember();started=true;}
+            stopAnimation();w.visible=true;w.sample=slider.value;
+            $('sample').value=w.sample;$('visible').value='1';update();render();save();
+        };
+        slider.onchange=()=>{started=false;controls();};
+        update();box.append(slider,out);
+    }
+}
+function stripsOverlap(a,b){
+    const endX=Math.min(a.x+a.w,b.x+b.w),endY=Math.min(a.y+a.h,b.y+b.h);
+    for(let y=Math.max(a.y,b.y);y<endY;y++){
+        for(let x=Math.max(a.x,b.x);x<endX;x++){
+            if(a.pixels[4*((y-a.y)*a.w+x-a.x)+3]&&b.pixels[4*((y-b.y)*b.w+x-b.x)+3])return true;
+        }
+    }
+    return false;
+}
 function render() {
+    frameSelection();
+    const p=layout[selected];
+    $('position').textContent=factory?'Factory view · overlays hidden':names[selected]+'   /   X '+p.x+'   Y '+p.y+(p.visible?'':'   ·   hidden');
+    $('compare').textContent=factory?'Show overlays':'Factory view';
+    $('compare').setAttribute('aria-pressed',String(factory));
+
+    $('widgets').style.visibility=factory?'hidden':'';
+
+    for(const b of $('step').parentElement.children)b.disabled=factory||adjusting()||$('preview').checked;
+
     const clean=$('preview').checked;
-    $('marks').style.display=clean||!$('guides').checked?'none':'';
+    $('marks').style.display=factory||clean||!$('guides').checked?'none':'';
     $('widgets').replaceChildren();
-    const warnings=[],boxes=[];
+    const warnings=[],boxes=[],strips={};
     for(const [id,w] of Object.entries(layout)){
         if(!w.visible&&!(id==='shift'&&phase))continue;
         const el=(name,attrs)=>{const n=document.createElementNS(stage.namespaceURI,name);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
         const g=el('g',{'data-id':id,transform:'translate('+w.x+' '+w.y+')'});
-        if(id==='strip'){
-            const img=Redline.raster(w,selected==='strip'&&$('guideStrip').checked&&!clean);
-            if(!Redline.fits(img)){warnings.push('Redline · check endpoints and bounds');continue;}
+        if(isStrip(id)){
+            const img=Redline.raster(w,selected===id&&$('guideStrip').checked&&!clean);
+            if(!Redline.fits(img)){warnings.push(names[id]+' · check endpoints and bounds');continue;}
+            strips[id]=img;
             const cv=document.createElement('canvas');
             cv.width=img.w;cv.height=img.h;
             cv.getContext('2d').putImageData(new ImageData(img.pixels,img.w,img.h),0,0);
@@ -161,9 +238,13 @@ function render() {
         const b=g.getBBox(), left=origin.e+b.x, top=origin.f+b.y, right=left+b.width, bottom=top+b.height;
         if(bottom>=646)warnings.push(names[id]+' in lower band');
         if(left<0||right>1920||top<0||bottom>720)warnings.push(names[id]+' clipped');
-        for(const q of boxes)if(left<q.right&&right>q.left&&top<q.bottom&&bottom>q.top)warnings.push(names[id]+' overlaps '+names[q.id]);
+        for(const q of boxes){
+            if(left>=q.right||right<=q.left||top>=q.bottom||bottom<=q.top)continue;
+            if(strips[id]&&strips[q.id]&&!stripsOverlap(strips[id],strips[q.id]))continue;
+            warnings.push(names[id]+' overlaps '+names[q.id]);
+        }
         boxes.push({id,left,right,top,bottom});
-        g.prepend(el('rect',{x:b.x-6,y:b.y-4,width:b.width+12,height:b.height+8,rx:5,fill:'transparent',stroke:!clean&&id===selected?'#75c8ff':'none','stroke-width':2}));
+        g.prepend(el('rect',{x:b.x-6,y:b.y-4,width:b.width+12,height:b.height+8,rx:5,fill:'transparent',stroke:!clean&&id===selected?'#75c8ff':'none','stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
     }
     $('note').textContent=warnings.join(' · ')||'Native indicators and warnings require in-car verification.';
     $('undo').disabled=!histories[profile].length;
@@ -181,19 +262,21 @@ for(const [key,[label,initial,min,max,step=1]] of Object.entries(Redline.fields)
     wrap.append(label,input);$('stripFields').append(wrap);stripInputs[key]=input;
     input.oninput=()=>{
         if(!input.value||!input.checkValidity())return;
-        remember();layout.strip[key]=Number(input.value);render();save();
+        remember();layout[selected][key]=Number(input.value);render();save();
     };
-    input.onblur=()=>{input.value=layout.strip[key];};
+    input.onblur=()=>{input.value=layout[selected][key];};
 }
 $('guideStrip').onchange=render;
 $('resetStrip').onclick=()=>{
-    remember();layout.strip=defaults().strip;$('guideStrip').checked=false;controls();save();
+    remember();layout[selected]=defaults()[selected];$('guideStrip').checked=false;controls();save();
 };
 function controls(){
-    const strip=selected==='strip';
+    $('title').textContent=names[selected];samples();
+    const strip=isStrip(selected);
     $('stripOptions').hidden=!strip;
+    $('resetStrip').textContent=selected==='stripB'?'Reset B':'Reset A';
     for(const key of ['sample','align','size','weight','color'])$(key).parentElement.hidden=strip;
-    for(const [key,input] of Object.entries(stripInputs))input.value=layout.strip[key];
+    for(const [key,input] of Object.entries(stripInputs))if(strip)input.value=layout[selected][key];
     if(selected!=='shift'&&animation)stopAnimation();
     $('redlineOption').hidden=selected!=='shift';
     $('redline').value=layout.shift.redline;
@@ -205,7 +288,7 @@ function controls(){
         b.classList.toggle('active',b.dataset.key===selected);
         b.classList.toggle('muted',!layout[b.dataset.key].visible);
     }
-    $('details').textContent=({strip:'X and Y anchor the strip. Left and right offsets move each end before rotation. Negative curve bows upward. Match these values in the car under Redline.',shift:'Enter sample RPM or animate the sweep. The simulator redline is saved with this profile.',flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[selected]||'Display samples only. Edit the text to check different values and units.';
+    $('details').textContent=({strip:'X and Y anchor the strip. Left and right offsets move each end before rotation. Negative curve bows upward. Match these values in the car under Redline.',shift:'Enter sample RPM or animate the sweep. The simulator redline is saved with this profile.',flap:'Use OPEN for green or CLOSED for gray. Unknown readings hide the icon.',ethanol:'E40 (38) shows the sensor percentage followed by the active percentage used by the tune.',mode:'Drive mode colors follow the mode automatically. Try SPORT+, SPORT (I) or ECO PLUS (I).',boost:'The vehicle uses live boost. Enter a sample pressure from 0 to 30 psi to change the meter fill.'})[strip?'strip':selected]||'Display samples only. Edit the text to check different values and units.';
     render();
 }
 // Apply adjustments in panel coordinates, outside the original reference crop.
@@ -217,6 +300,7 @@ function editPhoto(on){
     $('alignPhoto').setAttribute('aria-expanded',String(on));
     $('alignPhoto').classList.toggle('active',on);
     stage.classList.toggle('adjusting',on);
+    if(layout)render();
     if(on)stage.focus({preventScroll:true});
 }
 function applyPhoto(persist=true,typing=null){
@@ -263,7 +347,7 @@ $('alignPhoto').onclick=()=>editPhoto(!adjusting());
 $('donePhoto').onclick=()=>editPhoto(false);
 $('resetPhoto').onclick=()=>{calibration={...initial};applyPhoto();};
 function switchProfile(){
-    stopAnimation();
+    stopAnimation();factory=false;focusId='';
     profile=$('profile').value;
     histories[profile]=histories[profile]||[];
     layout=defaults();$('msg').textContent='';
@@ -286,7 +370,7 @@ function switchProfile(){
 }
 for(const id in names){
     const b=document.createElement('button');b.textContent=names[id];b.dataset.key=id;
-    b.onclick=()=>{selected=id;if(id==='strip'&&!layout.strip.visible){remember();layout.strip.visible=true;save();}controls();stage.focus({preventScroll:true});};$('layers').append(b);
+    b.onclick=()=>{selected=id;factory=false;if(isStrip(id)&&!layout[id].visible){remember();layout[id].visible=true;save();}controls();stage.focus({preventScroll:true});};$('layers').append(b);
 }
 for(const k of fields) {
     const input=$(k);
@@ -332,7 +416,7 @@ stage.onkeydown=e=>{
         e.preventDefault();const step=e.shiftKey?10:1;
         setOffset(calibration.X+d[0]*step,calibration.Y+d[1]*step);return;
     }
-    if(!d||$('preview').checked)return;
+    if(!d||factory||$('preview').checked)return;
     e.preventDefault();remember();const w=layout[selected],n=e.shiftKey?10:1;move(w.x+d[0]*n,w.y+d[1]*n);save();
 };
 $('undo').onclick=()=>{layout=validate(JSON.parse(histories[profile].pop()));controls();save();};
@@ -379,7 +463,7 @@ $('car').onclick=()=>{
         const h=document.createElement('strong');h.textContent=title;rows.append(h);
     }
     for(const [id,title] of Object.entries(names)){
-        if(id==='strip')continue;
+        if(isStrip(id))continue;
         const label=document.createElement('span');label.textContent=title;rows.append(label);
         for(const k of ['x','y','size','align']){
             const input=$(k).cloneNode(true);
@@ -393,6 +477,42 @@ $('car').onclick=()=>{
 $('cancel').onclick=()=>$('coords').close();
 $('transfer').onsubmit=e=>{
     e.preventDefault();remember();
-    for(const id in names)if(id!=='strip')for(const k of ['x','y','size','align'])layout[id][k]=k==='align'?$(id+'-'+k).value:Number($(id+'-'+k).value);
+    for(const id in names)if(!isStrip(id))for(const k of ['x','y','size','align'])layout[id][k]=k==='align'?$(id+'-'+k).value:Number($(id+'-'+k).value);
     $('coords').close();controls();save();
 };
+
+$('sheet').onclick=()=>{
+    const profileName=$('profile').selectedOptions[0].textContent;
+    $('reportProfile').textContent=profileName+' · 1920 × 720 · simulated layout';
+    const readouts=[['Readout','X','Y','Size','Align']];
+    for(const [id,name] of Object.entries(names)){
+        if(isStrip(id))continue;
+        const w=layout[id];
+        readouts.push([name,w.x,w.y,w.size,w.align]);
+    }
+    const strips=[['Redline','A','B']];
+    for(const [k,[label]] of Object.entries(Redline.fields))
+        strips.push([label,layout.strip[k],layout.stripB[k]]);
+    const groups=[readouts,strips];
+    $('tables').replaceChildren();
+    for(const rows of groups){
+        const table=document.createElement('table');
+        rows.forEach((row,i)=>{
+            const tr=table.insertRow();
+            for(const value of row){
+                const cell=document.createElement(i?'td':'th');
+                cell.textContent=value;tr.append(cell);
+            }
+        });
+        $('tables').append(table);
+    }
+    $('download').onclick=()=>{
+        const text=['Cluster Plus · '+profileName+' · 1920 × 720',...groups.map(rows=>rows.map(row=>row.join('\t')).join('\n'))].join('\n\n');
+        const a=document.createElement('a');
+        a.download='Cluster-Plus-'+profile+'.txt';
+        a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+        a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    };
+    $('report').showModal();
+};
+$('closeReport').onclick=()=>$('report').close();

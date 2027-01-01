@@ -46,6 +46,11 @@ const Redline=(()=>{
         return {x:c.x+dx,y:c.y+dy,w,h,pixels};
     }
     const fits=b=>!!b&&b.x>=0&&b.y>=0&&b.x+b.w<=1920&&b.y+b.h<=720&&b.w<=450;
-    return {fields,config,raster,fits};
+    function segment(index,saved){
+        // Preserve the original strip as A. B starts just past its right edge.
+        const defaults=index===1?{x:1470,y:141,width:30,angle:8,bend:-0.2}:{};
+        return config(Object.assign(defaults,saved));
+    }
+    return {fields,config,raster,fits,segment};
 })();
 if(typeof module!=='undefined')module.exports=Redline;

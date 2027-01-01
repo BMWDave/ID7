@@ -75,7 +75,7 @@ function create(service,settings,draft){
         const rows=[
             [['RPM','Redline',rpm+' rpm'],['STAGE','Select pair',(stage+1)+' of 8'],
              ['POINT','Pair '+(stage+1)+' lights at',(rpm-c.offsets[stage])+' rpm'],
-             ['SPACING','Space all pairs',even?c.offsets[7]+' rpm':'Custom']],
+             ['SPACING','Pair spacing',even?c.offsets[7]+' rpm':'Custom']],
             [['DIRECTION','Direction',c.reverse?'Outward':'Inward'],['WARNING','Warning pairs',c.warning+' of 8'],
              ['FINISH','At redline',['Solid bar','Warning bars','Hold colors'][c.finish]],
              ['COLOR','Colors',shiftColors[c.palette][0]],['PACE','Preview speed',(c.pace*8/1000).toFixed(1)+' s sweep']],
@@ -90,7 +90,7 @@ function create(service,settings,draft){
             text(value,493,y+41,27,t.text);
             button(id+'_PLUS','+',795,y,96);
         });
-        if(section===0)text('Spacing changes all eight points. Redline moves the whole sequence.',46,481,22,t.dim);
+        if(section===0)text('Pair spacing resets all eight thresholds. Redline shifts them together.',46,481,22,t.dim);
         button('ENABLE',p.enabled?'Disable lights':'Enable lights',965,67,280,p.enabled);
         button('PREVIEW',service.previewing?'End preview':'Preview sweep',1260,67,300,service.previewing);
         const colors=shiftColors[c.palette];
@@ -104,7 +104,7 @@ function create(service,settings,draft){
         if(section===2)button('STEP','Step   '+step+' px',1260,357,300);
         else button('RUN',service.running?'Stop overlays':'Start overlays',1260,357,300);
         const outside=box.x<0||box.y<0||box.x+box.w>1920||box.y+box.h>720;
-        text(note||(outside?'Outside panel · adjust position':service.previewing?'Preview active · 30 s timeout':'Changes save automatically'),975,466,22,outside?t.warn:t.dim);
+        text(note||(outside?'Move the lights inside the panel':service.previewing?'Preview ends after 30 s':'Changes save automatically'),975,466,22,outside?t.warn:t.dim);
     }
     return {change,draw,armed:()=>Date.now()<resetUntil,leave(){resetUntil=0;note='';}};
 }

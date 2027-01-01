@@ -96,7 +96,7 @@ require('./kit/mgu').run({
                         message='Saved';
                     }catch(e){
                         Object.assign(p,service.saved[i]);
-                        service.cancel();message='Save failed · Change reverted';
+                        service.cancel();message='Could not save. Previous value restored.';
                     }
                 }
             }
@@ -116,8 +116,8 @@ require('./kit/mgu').run({
             const text=(s,x,y,size,col)=>cv.text(String(s),x,y,size||26,col||t.text,{font:'bold',literal:true});
             const button=(key,label,x,y,w,primary)=>G.button(cv,t,x,y,w,62,label,()=>act(key),{key,primary});
             if(idle){
-                text('Positioning locked',52,155,44);
-                text('Park the vehicle and wait for a valid zero-speed signal.',52,218,28,t.dim);
+                text('Controls locked',52,155,44);
+                text('Park the vehicle to adjust the cluster. Waiting for a zero-speed reading.',52,218,28,t.dim);
             }else if(page===4){
                 shiftTab.draw(text,button,t);
             }else if(page===5){
@@ -136,35 +136,39 @@ require('./kit/mgu').run({
                     button('PREVIEW','Preview',613,389,196);
                     button('SAVE','Save',821,389,178,true);
                     text(note||(service.previewing?'Preview active':'Preview before saving'),1025,430,24,t.dim);
-                    text('Save before changing modes. Keep the speed display clear.',40,492,22,t.dim);
+                    text('Save each label before switching modes. Keep the speedometer clear.',40,492,22,t.dim);
                 }else text('Use the touch display to edit labels.',48,245,28,t.dim);
             }else if(page===2){
-                const cols=[45,355,620,825,1190];
-                text('Renderer · '+service.status,45,86,26,t.accent);
-                text('Session '+(service.running?'on':'off')+'    /    Startup '+(ctx.settings.get('autoOverlay')?'on':'off'),1060,86,23,t.dim);
-                ['Readout','Signal','Raw','Live value','Panel layer'].forEach((s,k)=>text(s,cols[k],136,22,t.dim));
+                const cols=[45,310,575,865,1220];
+                text('Cluster display  ·  '+service.status,45,86,26,t.accent);
+                text('Overlays '+(service.running?'on':'off')+'    ·    Auto-start '+(ctx.settings.get('autoOverlay')?'on':'off')+'    ·    v'+ctx.spec.version,1010,86,23,t.dim);
+                ['Readout','Signal','Raw input','Displayed value','Renderer'].forEach((s,k)=>text(s,cols[k],136,22,t.dim));
                 rows.forEach((r,j)=>{
                     [L.items[j][1],r.signal,r.raw,r.value,r.layer].forEach((v,k)=>
-                        text(v.slice(0,28),cols[k],175+j*38,k===4?21:23,k===1&&v==='Receiving'?t.accent:t.text));
+                        text(v.slice(0,28),cols[k],175+j*40,k===4||v.length>15?21:23,k===1&&v==='Receiving'?t.accent:r.signal==='Disabled'?t.dim:t.text));
                 });
-                text('Boost · kPa to psi     /     Exhaust flap · DME output % / condition flag',45,486,21,t.dim);
+                text('Boost input is in kPa. Exhaust flap shows the DME command (%) and the condition flag when available.',45,486,21,t.dim);
             }else if(page===1){
-                ['Readout','Panel X','Panel Y','Size','Align','Output'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],91,23,t.dim));
+                ['Readout','X (px)','Y (px)','Size (px)','Alignment','Status'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],91,23,t.dim));
                 L.items.forEach((a,j)=>{
                     const p=draft[j],y=134+j*41;
-                    [a[1],p.x,p.y,p.size,p.align,p.enabled?'Enabled':'Off'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,29));
+                    [a[1],p.x,p.y,p.size,p.align[0].toUpperCase()+p.align.slice(1),p.enabled?'On':'Off'].forEach((s,k)=>text(s,[62,485,685,885,1060,1270][k],y,27,k===5?(p.enabled?t.accent:t.dim):t.text));
                 });
                 text(confirming?'Reset all positions, sizes and alignments?':
-                    resetNote||'1920 × 720   ·   X follows alignment',62,430,25,t.accent);
-                text('Enabled readouts, custom labels and settings stay unchanged.',62,474,22,t.dim);
+                    resetNote||'1920 × 720   ·   X anchors the aligned edge or center. Y marks the center.',62,430,25,t.accent);
+                text('Reset keeps enabled readouts, labels and redline calibration.',62,474,22,t.dim);
                 button('RESET_LAYOUT',confirming?'Confirm reset':'Reset to defaults',1160,409,380,confirming);
             }else{
                 const p=draft[i];
                 text(L.items[i][1],48,111,42);
-                text('X  '+p.x+'     Y  '+p.y+'     Size  '+p.size,48,189,40,t.accent);
-                text(service.previewing?'Sample preview · 30 s timeout':message||'Changes save automatically',48,244,24,t.dim);
+                text((i+1)+' / '+draft.length,435,109,24,t.dim);
+                ['X (px)','Y (px)','Size (px)'].forEach((label,n)=>{
+                    text(label,48+n*164,160,21,t.dim);
+                    text([p.x,p.y,p.size][n],48+n*164,201,36,t.accent);
+                });
+                text(service.previewing?'Preview ends after 30 s of inactivity':message||'Changes save automatically',48,244,24,t.dim);
                 const r=rows[i];
-                text((service.previewing?r.layer:r.signal+(r.layer==='—'?'':' · '+r.layer)).slice(0,34),48,291,23,t.warn);
+                text((service.previewing?r.layer:r.signal+(r.layer==='—'?'':' · '+r.layer)).slice(0,34),48,291,23,r.signal==='Receiving'||service.previewing?t.accent:t.dim);
                 if(!cv.own){
                     text('Use the iDrive menu to select and move a readout.',48,365,24);
                     text('Step: '+step+' px    ·    '+(p.enabled?'Enabled':'Disabled'),48,415,26,t.dim);
@@ -182,11 +186,11 @@ require('./kit/mgu').run({
                 button('BIG','Size +',882,341,206);
                 button('RUN',service.running?'Stop overlays':'Start overlays',1210,96,337);
                 button('ENABLE',p.enabled?'Disable readout':'Enable readout',1210,178,337,p.enabled);
-                button('ALIGN','Align · '+p.align,1210,254,337);
-                text('Start overlays with vehicle',1218,350,23,t.dim);
+                button('ALIGN','Align '+p.align,1210,254,337);
+                text('Automatic startup',1218,350,23,t.dim);
                 text(ctx.settings.get('autoOverlay')?'On':'Off',1218,388,28);
-                text('Change in Settings',1218,426,22,t.dim);
-                text('Keep warnings and factory readouts clear.',608,468,21,t.dim);
+                text('Manage in Settings',1218,426,22,t.dim);
+                text('Keep factory gauges and warnings visible.',609,468,21,t.dim);
             }
             G.frame(cv,t,tabs,page,[]);
             await ctx.ui.image('MAIN_GFX',cv);

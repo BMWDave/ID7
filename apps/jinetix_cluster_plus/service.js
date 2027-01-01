@@ -11,7 +11,8 @@ function create(ctx,makePanel,makeFuel) {
     const labels=require('./labels').open(ctx.dataDir);
     const currentMode=()=>L.driveMode(raw[0]);
     const R=require('./redline');
-    let strip=R.config(settings.get('redStrip'));
+    const stripKeys=['redStrip','redStripB'];
+    const strips=stripKeys.map((k,i)=>R.segment(i,settings.get(k)));
     let lightOptions=shiftConfig(settings.get('shiftOptions'));
     let fuel, fuelStarted=false,pressure,flap;
     function diagnosticsLink(){
@@ -59,9 +60,16 @@ function create(ctx,makePanel,makeFuel) {
             if(saved[i].enabled&&values[i]&&(!sample||sample.id!==i+1))
                 entries.push({id:i+1,text:values[i],p:saved[i],color:i===0?L.modeColor(currentMode()):undefined});
         }
-        if(!panic&&running&&strip.enabled&&(!sample||sample.id!==8))
-            entries.push({id:8,text:'strip',p:strip});
-        if(sample&&parked()&&!sample.hide)entries.push(Object.assign({},sample));
+        const trial=sample&&parked()?sample:null;
+        strips.forEach((p,i)=>{
+            const id=8+i;
+            if(trial&&trial.id>=8&&(trial.hide||!trial.both))return;
+            if(trial&&trial.id===id)return;
+            if(trial&&trial.both){
+                entries.push({id,text:'strip',p,permit:trial.permit});
+            }else if(!panic&&running&&p.enabled)entries.push({id,text:'strip',p});
+        });
+        if(trial&&!trial.hide)entries.push(Object.assign({},trial));
         for(const e of entries)if(e.id===5)e.p=Object.assign({},e.p,{boostNumber:!!settings.get('boostNumber')});
         for(const e of entries)if(e.id===7)e.p=Object.assign({},e.p,{shiftConfig:lightOptions});
         blocked=false;
@@ -170,7 +178,8 @@ function create(ctx,makePanel,makeFuel) {
     }
     settings.onChange(k=>{
         // Startup preference is read only when the app starts.
-        if(k==='redStrip')strip=R.config(settings.get(k));
+        const index=stripKeys.indexOf(k);
+        if(index>=0)strips[index]=R.segment(index,settings.get(k));
         if(k==='shiftOptions')lightOptions=shiftConfig(settings.get(k));
         if((k==='shiftRpm'||k==='shiftOptions')&&raw[6]!=null)setLights(raw[6]*4);
         if(k==='temperature')watch('temp',false,null,null,null,null,()=>{delete values[2];delete values[3];delete raw[2];delete raw[3];});
@@ -180,6 +189,7 @@ function create(ctx,makePanel,makeFuel) {
     sync();
     return {
         parked, diagnostics, get running(){return running;},get saved(){return saved;},
+        get both(){return !!(sample&&sample.both);},
         get comparing(){return !!(sample&&sample.hide);},
         get guiding(){return !!(sample&&sample.text==='guide');},
         get previewing(){return !!sample;},
@@ -195,10 +205,10 @@ function create(ctx,makePanel,makeFuel) {
             values[0]=labels.get(currentMode());
             paint();
         },
-        previewStrip(p,guide,hide){
+        previewStrip(p,guide,hide,index=0,both=false){
             if(!parked())return;
             stopPreview();
-            const trial={id:8,text:guide?'guide':'strip',p:R.config(p),hide,permit:()=>sample===trial&&parked()};
+            const trial={id:8+index,both,text:guide?'guide':'strip',p:R.config(p),hide,permit:()=>sample===trial&&parked()};
             sample=trial;
             previewTimer=setTimeout(()=>{stopPreview();paint();},30000);
             paint();

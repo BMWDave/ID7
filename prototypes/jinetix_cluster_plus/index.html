@@ -16,10 +16,10 @@
 #calibration small{flex-basis:100%}
 #stage.adjusting,#stage.adjusting *{cursor:move}
 #stage.adjusting{border-color:#76bfff}
-[hidden],#props label[hidden]{display:none!important}</style>
+[hidden],#props label[hidden]{display:none!important}</style><link rel="stylesheet" href="studio.css">
 <main>
-<header><i></i><h1>Cluster Plus</h1><small>JINETIX &nbsp; / &nbsp; LAYOUT STUDIO &nbsp; · &nbsp; SIMULATED DATA</small>
-<label class="file">Import layout<input hidden id="load" type="file" accept=".json"></label><button id="export">Export layout ↓</button></header>
+<header><i></i><h1>Cluster Plus</h1><small>JINETIX &nbsp; / &nbsp; LAYOUT STUDIO</small>
+<button id="sheet">Calibration sheet</button><label class="file">Import layout<input hidden id="load" type="file" accept=".json"></label><button id="export">Export layout ↓</button></header>
 <nav><select aria-label="Cluster profile" id="profile"><option value="road">M · Road</option><option value="sport">M · Sport</option><option value="performance">M Performance</option></select>
 <label class="file">Load cluster photo<input hidden id="photo" type="file" accept="image/*"></label><button id="alignPhoto" aria-controls="calibration" aria-expanded="false" hidden>Align photo</button><button id="clear" hidden>Remove photo</button>
 <label id="guide"><input id="guides" type="checkbox" checked> Guides</label><label><input type="checkbox" id="preview"> Clean preview</label><button id="car">Car coordinates</button><button id="undo">Undo</button></nav>
@@ -32,6 +32,7 @@
 <button id="resetPhoto">Reset photo</button><button id="donePhoto" class="active">Done</button>
 <small>Drag the photo or use arrow keys to nudge it. Hold Shift for 10 px. Overlays stay fixed. Adjustments save locally.</small>
 </div>
+<div class="monitor"><div class="row tools"><strong>SIMULATED</strong><span id="position"></span><div id="zoom"><button data-z="1">Fit</button><button data-z="2">2×</button><button data-z="4">4×</button><button data-z="8">8×</button></div><button id="compare" aria-pressed="false">Factory view</button></div>
 <svg id="stage"  tabindex="0" viewBox="0 0 1920 720" aria-label="Simulated cluster. Select a readout and use arrow keys to move it." xmlns="http://www.w3.org/2000/svg">
 <defs>
 <linearGradient id="dial" x2="0" y2="1"><stop stop-color="#283443"/><stop offset=".65" stop-color="#0b111a"/><stop offset="1" stop-color="#05080b"/></linearGradient>
@@ -42,18 +43,20 @@
 <g id="marks" pointer-events="none"><path d="M960 0V720M0 360H1920" stroke="#8ccaff" stroke-dasharray="7 12" opacity=".32"/><rect y="646" width="1920" height="74" fill="url(#hatch)"/><path d="M0 646H1920" stroke="#ffa447" stroke-dasharray="8 7"/><text x="24" y="690" fill="#ffc084" font-size="20">646+ · VERIFY CLEARANCE</text></g>
 <g id="widgets"></g></svg>
 <div class="row"><p id="note" role="status"></p><small id="msg"></small></div>
-<section><div id="layers" class="row"></div>
+</div><section><div id="layers" class="row"></div>
+<div class="row inspect"><h2 id="title"></h2><div id="test" class="row"></div><div class="row nudges"><select aria-label="Nudge step" id="step"><option value="1">1 px</option><option value="5">5 px</option><option value="10">10 px</option></select></div></div>
 <label id="redlineOption" hidden>Shift light redline (RPM) <select id="redline"></select></label>
 <button id="sweep" hidden>Animate shift lights</button>
 <label id="boostOption" hidden><input type="checkbox" id="boostNumber"> Show boost value beside psi</label>
 <div id="stripOptions" hidden>
 <div class="row"><label><input type="checkbox" id="guideStrip"> Green alignment guide</label>
-<button id="resetStrip">Reset strip</button><small>Static reference · align by eye with the 6,500 RPM tick. Check factory warnings in the car.</small></div>
-<div id="stripFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:10px;margin:10px 0"></div></div>
+<button id="both">Show both</button><button id="resetStrip">Reset strip</button><small>The guide highlights the selected strip only.</small></div>
+<div id="stripFields"></div></div>
 <div class="row" id="props"><label>Sample text<input id="sample" maxlength="22"></label><label>Alignment<select id="align"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></label><label>Panel X<input type="number" id="x" min="0" max="1920"></label><label>Panel Y<input type="number" id="y" min="0" max="720"></label><label>Size · px<input type="number" id="size" min="16" max="92"></label><label>Barlow weight<select id="weight"><option>400</option><option>500</option><option>600</option><option>700</option></select></label><label>Color<input type="color" id="color"></label><label>Visibility<select id="visible"><option value="1">Shown</option><option value="0">Hidden</option></select></label></div>
 </section>
-<p>Drag a readout or use arrow keys. Hold Shift for 10 px steps. Profiles save separately in this browser. Export JSON to keep a portable copy.</p>
+<p>Drag a readout or use the arrow keys. Hold Shift for 10 px. Each profile saves locally.</p>
 <p id="details"></p><p>Approximate alignment · 1920 × 720 working canvas. Use a straight-on photo cropped to the display edges. Photos stay local and are excluded from exports. No vehicle connection.</p>
+<dialog id="report"><h2>Calibration sheet</h2><p id="reportProfile"></p><div id="tables"></div><p>Copy these values into Cluster Plus while parked. Visibility here applies to the simulator only.</p><button id="closeReport">Close</button> <button id="download">Save text file</button></dialog>
 <dialog id="coords" style="background:#141921;border:1px solid #485969;border-radius:14px;color:white">
 <form id="transfer">
 <h2>Car coordinates</h2>

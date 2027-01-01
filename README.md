@@ -15,7 +15,15 @@ Monitor ethanol content, track changes over time and calculate how much E85 and 
 
 [Compatibility and app guide](apps/jinetix_flex_fuel/README.md) · [Development and simulator](docs/DEVELOPMENT.md)
 
-### Credits
+## Cluster Plus
+
+Add drive mode, coolant and oil temperatures, boost, MHD ethanol and exhaust flap status to a compatible iDrive 7 instrument cluster. Customize the layout while parked and set shift lights to match your preferred RPM range.
+
+Install **Cluster Plus** from the same MGU Store source. A compatible KOMBI4 cluster and an available cluster renderer panel are required. The optional redline markers are experimental.
+
+[Setup and calibration](apps/jinetix_cluster_plus/README.md) · [Cluster Plus credits](apps/jinetix_cluster_plus/NOTICE)
+
+## Credits
 
 Built on [cauliflowermossgrape’s MGU App Kit](https://github.com/cauliflowermossgrape/idrive7-apps) and StepwiseCord804’s [Flex Fuel](apps/jinetix_flex_fuel/LICENSE), with MHD support from [Alex Perea](apps/jinetix_flex_fuel/NOTICE). [Kit license](LICENSE).
 
